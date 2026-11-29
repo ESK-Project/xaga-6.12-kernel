@@ -41,6 +41,7 @@ jobs:
             lld-19 llvm-19 lz4 mkbootimg xz-utils zstd
           echo "$CLANG/bin" >> "$GITHUB_PATH"
           uv sync --locked --no-dev
+          echo "$GITHUB_WORKSPACE/.venv/bin" >> "$GITHUB_PATH"
 
       - name: Restore compiler cache
         uses: actions/cache/restore@v6.1.0

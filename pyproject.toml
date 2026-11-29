@@ -4,6 +4,7 @@ version = "0.1.0"
 description = "Tools and tests for the Xaga kernel port"
 requires-python = ">=3.14,<3.15"
 dependencies = [
+    "pyelftools>=0.33",
     "typer>=0.12",
 ]
 

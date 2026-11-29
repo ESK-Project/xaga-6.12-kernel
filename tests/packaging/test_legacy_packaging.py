@@ -60,7 +60,11 @@ class LegacyPackagingTest(unittest.TestCase):
         original = template.read_bytes()
         module = work / 'xaga.ko'
         run('cc', '-c', '-x', 'c', '-o', module, '-', input=b'const char vermagic[] '
-            b'__attribute__((section(".modinfo"))) = "vermagic=6.12-test SMP";\n')
+            b'__attribute__((section(".modinfo"))) = "vermagic=6.12-test SMP";\n'
+            b'struct version { unsigned long crc; char name[56]; };\n'
+            b'const struct version versions[] __attribute__((section("__versions"))) = '
+            b'{{ 1, "module_layout" }};\n')
+        run('objcopy', '--alt-machine-code=183', module)
         stage1, release = work / 'stage1.files', work / 'kernel.release'
         stage1.write_text(f'{module}\n')
         release.write_text('6.12-test\n')
