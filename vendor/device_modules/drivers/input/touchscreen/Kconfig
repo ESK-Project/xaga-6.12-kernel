@@ -51,3 +51,6 @@ source "$(KCONFIG_EXT_PREFIX)drivers/input/touchscreen/NT36672C/Kconfig"
 source "$(KCONFIG_EXT_PREFIX)drivers/input/touchscreen/xiaomi/Kconfig"
 
 endif
+
+source "$(KCONFIG_EXT_PREFIX)drivers/input/touchscreen/xiaomi_touch/Kconfig"
+

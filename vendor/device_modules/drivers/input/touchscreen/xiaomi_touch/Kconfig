@@ -1,0 +1,6 @@
+config XIAOMI_TOUCH
+	tristate "Xiaomi touch extensions"
+	depends on TOUCHSCREEN_XIAOMI_TOUCHFEATURE = n
+	help
+	  Xiaomi's touch ABI: gesture/sensitivity sysfs nodes that the stock
+	  userspace touch daemon talks to.

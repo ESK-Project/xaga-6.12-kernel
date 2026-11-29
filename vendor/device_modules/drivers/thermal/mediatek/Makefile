@@ -14,6 +14,10 @@ CFLAGS_soc_temp_lvts.o := -I$(srctree)/drivers/thermal
 CFLAGS_soc_temp_ldro.o := -I$(srctree)/drivers/thermal
 CFLAGS_vtskin_temp.o := -I$(srctree)/drivers/thermal
 CFLAGS_thermal_trace.o := -I$(DEVICE_MODULES_PATH)/drivers/thermal/mediatek
+# XAGA-PORT: board_temp/pmic_temp include "thermal_core.h" from the kernel
+# thermal core; same include the BUILD.bazel copts carry.
+CFLAGS_board_temp.o := -I$(srctree)/drivers/thermal
+CFLAGS_pmic_temp.o := -I$(srctree)/drivers/thermal
 
 ifneq ($(CONFIG_MTK_GPU_LEGACY),y)
 ifneq ($(CONFIG_MTK_TINYSYS_GPUEB_SUPPORT),)
@@ -55,3 +59,20 @@ obj-$(CONFIG_MTK_THERMAL_INTERFACE)	+= thermal_interface.o
 obj-$(CONFIG_MTK_FAN_THERMAL) += fan_cooling.o
 
 obj-$(CONFIG_MTK_CPU_ISOLATE_THERMAL) += cpu_isolate_cooling.o
+
+# XAGA-PORT: restore the four thermal/cooling modules whose obj rules the
+# OSS push dropped; Kconfig symbols and sources are both already here.
+obj-$(CONFIG_MTK_BOARD_THERMAL)     += board_temp.o
+obj-$(CONFIG_MTK_PMIC_THERMAL)      += pmic_temp.o
+obj-$(CONFIG_MTK_CHARGER_THERMAL)   += charger_cooling.o
+obj-$(CONFIG_MTK_BACKLIGHT_THERMAL) += backlight_cooling.o
+
+# XAGA-PORT: MI thermal interface (Xiaomi userspace thermal glue);
+# source from the xaga 6.12 reference tree.
+obj-$(CONFIG_MI_THERMAL_INTERFACE) += mi_thermal_interface.o
+
+# XAGA-PORT: md_cooling needs exec_ccci_kern_func(); ccci_md_all now
+# exports it, so this 5.10 composite module can be enabled.
+obj-$(CONFIG_MTK_MD_THERMAL) += md_cooling_all.o
+md_cooling_all-y += md_cooling.o
+md_cooling_all-$(CONFIG_DEBUG_FS) += md_cooling_debugfs.o

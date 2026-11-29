@@ -6,7 +6,10 @@ WS=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 DM=$WS/vendor/device_modules
 K=$WS/kernel
 OUT=${OUT:-$WS/out}
-REL=${1:?用法: build-vendor-one.sh <dir>}
+REL=${1:?用法: build-vendor-one.sh <dir> [CONFIG_FOO=m ...]}
+shift
+MODULE_DIR=$(realpath -e "$DM/$REL")
+case "$MODULE_DIR" in "$WS"/vendor/*) ;; *) echo "Module must be under vendor/" >&2; exit 2;; esac
 JOBS=${JOBS:-8}
 
 export PATH=${CLANG:-/usr}/bin:$PATH
@@ -34,9 +37,12 @@ MMP_UNUSED=src
 if grep -q '^CONFIG_MTK_MMPROFILE_SUPPORT=y$' "$OUT/.config"; then
   MMP_UNUSED=dummy
 fi
-SYMS=$(find "$DM" -name Module.symvers ! -path "$DM/drivers/misc/mediatek/mmp/$MMP_UNUSED/*" 2>/dev/null | tr '\n' ' ')
-SYMS="$SYMS $(find "$OUT" -name 'Module.symvers' ! -path "$OUT/Module.symvers" 2>/dev/null | tr '\n' ' ')"
+# Aggregate and child Module.symvers can contain the same exports. Feed modpost
+# one fresh definition per provider/symbol, excluding the directory being built.
+SYMS=$(mktemp "$OUT/xaga-vendor-exports.XXXXXX")
+trap 'rm -f "$SYMS"' EXIT
+python3 "$WS/scripts/vendor-symbols.py" "$DM" "$OUT" "$REL" "$MMP_UNUSED" > "$SYMS"
 
-exec flock /tmp/xaga-vendor-build.lock make -C "$K" O="$OUT" M="$DM/$REL" \
+flock /tmp/xaga-vendor-build.lock make -C "$K" O="$OUT" M="$MODULE_DIR" \
   KCFLAGS="$KCFLAGS" KBUILD_EXTRA_SYMBOLS="$SYMS" KBUILD_MODPOST_WARN=1 \
-  -j"$JOBS" modules
+  -j"$JOBS" "$@" modules

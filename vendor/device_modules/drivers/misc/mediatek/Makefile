@@ -11,7 +11,14 @@ obj-$(CONFIG_MTK_TINYSYS_SCMI) += tinysys_scmi/
 obj-$(CONFIG_MTK_BLOCK_IO_TRACER) += blocktag/
 obj-$(CONFIG_MTK_CM_MGR) += cm_mgr/
 obj-$(CONFIG_MTK_CM_MGR_LEGACY_V0) += cm_mgr_legacy_v0/
-#obj-$(CONFIG_MTK_CM_MGR_LEGACY_V1) += cm_mgr_legacy_v1/
+# XAGA-PORT: cm_mgr_legacy_v1 —— OSS 注释掉。xaga(MT6895) 用的是 legacy_v1 这一代
+# cm_mgr（见 kernel/kleaf/mgk_64.bzl entry_level_legacy 段：pop 掉 cm_mgr 的
+# mtk_cm_mgr/mtk_cm_ipi，换成 cm_mgr_legacy_v1 的 mtk_cm_mgr / mtk_cm_ipi /
+# mtk_cm_mgr_mt6895）。两代互斥，只开一边。
+obj-$(CONFIG_MTK_CM_MGR_LEGACY_V1) += cm_mgr_legacy_v1/
+# XAGA-PORT: pmsr —— OSS 没给目录规则（Kconfig 有 CONFIG_MTK_PMSR，pmsr/Kconfig 已被
+# 本文件上方的 Kconfig source 收录，但 Makefile 里没有任何 obj 规则引用它）。
+obj-$(CONFIG_MTK_PMSR) += pmsr/
 obj-$(CONFIG_MTK_QOS_FRAMEWORK) += qos/
 obj-$(CONFIG_NFC_CHIP_SUPPORT) += nfc/
 obj-$(CONFIG_MTK_ECCCI_DRIVER) +=  eccci/
@@ -66,6 +73,10 @@ obj-$(CONFIG_MTK_CAM_CAL_ISP6S_MOU) += cam_cal/
 obj-$(CONFIG_MTK_CAM_CAL_ISP6S_LAG) += cam_cal/
 #obj-$(CONFIG_MTK_CONN_MD) += conn_md/
 obj-$(CONFIG_MTK_AEE_FEATURE) += aee/
+# XAGA-PORT: connadp（connectivity build-in adapter）——提供 conninfra/bt/wlan 需要的
+# connectivity_export_*/conn_pwr_* / wmt_export_platform_bridge_* 符号。
+# OSS drop 里这个目录没有 obj 规则，导致 conninfra 链接时全部 undefined。
+obj-$(CONFIG_MTK_COMBO) += connectivity/
 #obj-$(CONFIG_MTK_CLKBUF_CTRL) += clkbuf/
 #obj-$(CONFIG_MTK_SRCLKEN_RC) += srclken_rc/
 obj-$(CONFIG_MTK_HWCCF) += hwccf/
@@ -157,3 +168,6 @@ obj-$(CONFIG_MTK_SUBPMIC_MISC) += subpmic/
 
 # XAGA-PORT: mtprof-bootprof -- bootprof_log_boot 供 isee/TEE 使用
 obj-$(CONFIG_MTPROF) += mtprof/
+
+# XAGA-PORT: MTK VMM regulator.
+obj-$(CONFIG_MTK_VMM_REGULATOR) += vmm_regulator/

@@ -208,20 +208,21 @@ obj-$(CONFIG_COMMON_CLK_MT8188_MFGCFG) += clk-mt8188-mfgcfg.o
 endif
 obj-$(CONFIG_COMMON_CLK_MT8516) += clk-mt8516.o
 obj-$(CONFIG_COMMON_CLK_MT8516_AUDSYS) += clk-mt8516-aud.o
-#obj-$(CONFIG_COMMON_CLK_MTK_FREQ_HOPPING) += fhctl.o
-#fhctl-y += clk-fhctl.o
-#fhctl-y += clk-fhctl-ap.o
-#fhctl-y += clk-fhctl-pll.o
-#fhctl-$(CONFIG_COMMON_CLK_MTK_FREQ_HOPPING_SSPM) += clk-fhctl-sspm.o
-#ifeq ($(CONFIG_COMMON_CLK_MTK_FREQ_HOPPING_MCUPM),y)
-#fhctl-y += clk-fhctl-mcupm.o
-#ccflags-y += -DUSE_FHCTL_MCUPM
-#endif
-#ifeq ($(CONFIG_COMMON_CLK_MTK_FREQ_HOPPING_GPUEB),y)
-#fhctl-y += clk-fhctl-gpueb.o
-#ccflags-y += -DUSE_FHCTL_GPUEB
-#endif
-#fhctl-$(CONFIG_DEBUG_FS) += clk-fhctl-debug.o
+# Full object list from the fhctl BUILD.bazel target.
+obj-$(CONFIG_COMMON_CLK_MTK_FREQ_HOPPING) += fhctl.o
+fhctl-y := clk-fhctl.o clk-fhctl-ap.o clk-fhctl-pll.o
+fhctl-$(CONFIG_DEBUG_FS) += clk-fhctl-debug.o
+ifneq ($(filter y m,$(CONFIG_COMMON_CLK_MTK_FREQ_HOPPING_SSPM)),)
+fhctl-y += clk-fhctl-sspm.o
+endif
+ifneq ($(filter y m,$(CONFIG_COMMON_CLK_MTK_FREQ_HOPPING_MCUPM)),)
+fhctl-y += clk-fhctl-mcupm.o
+ccflags-y += -DUSE_FHCTL_MCUPM
+endif
+ifneq ($(filter y m,$(CONFIG_COMMON_CLK_MTK_FREQ_HOPPING_GPUEB)),)
+fhctl-y += clk-fhctl-gpueb.o
+ccflags-y += -DUSE_FHCTL_GPUEB
+endif
 ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/include/
 ccflags-y += -I$(DEVICE_MODULES_PATH)/include/linux/soc/mediatek/
 ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/sspm/
@@ -429,3 +430,7 @@ obj-$(CONFIG_COMMON_CLK_MT6895_VCODEC)  += clk-mt6895-vcodec.o
 # clk-mt6895* 依赖它导出的 mtk_alloc_clk_data / mtk_clk_register_* 等 8 个符号。
 obj-$(CONFIG_COMMON_CLK_MT6895) += clk-common.o
 clk-common-y += clk-mtk.o clk-pll.o clk-gate.o clk-mux.o clkchk.o clk-fmeter.o mtk-pd-chk.o clkdbg.o
+
+# XAGA-PORT: clk-disable-unused —— OSS 把该规则删空；关闭 dts 上标成 unused 的时钟。
+# 依据 BUILD.bazel: name="clk-disable-unused", srcs=["clk-disable-unused.c"]，无 ko_deps。
+obj-$(CONFIG_MTK_CLK_DISABLE_UNUSED) += clk-disable-unused.o
