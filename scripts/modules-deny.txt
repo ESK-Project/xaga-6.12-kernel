@@ -44,6 +44,9 @@ spmi-mtk-pmif.ko
 
 # Obsolete QEMU-only SCMI provider conflicts with the real tinysys-scmi exports.
 xaga-scmi-stub.ko
+# The real MDP and GPU QoS modules provide the same symbols.
+mdp_drv_dummy.ko
+mtk_gpu_qos_bringup.ko
 # The GKI PMIC keys driver assumes an MT6397 parent; xaga uses MT6363.
 mtk-pmic-keys.ko
 # MT6319 uses the vendor platform-child regulator driver on xaga.
