@@ -62,7 +62,6 @@ jobs:
           chmod +x "$RUNNER_TEMP/avbtool"
 
       - name: Build images
-        id: build
         env:
           LEGACY: ${{ inputs.legacy }}
           STOCK_VBOOT: ${{ runner.temp }}/vendor_boot.img
@@ -87,13 +86,14 @@ jobs:
               exit 1
             fi
           done
-          echo "image_dir=$image_dir" >> "$GITHUB_OUTPUT"
+          XZ_OPT=-T2 tar -cJf "$RUNNER_TEMP/xaga-6.12-images.tar.xz" \
+            -C "$image_dir" "${images[@]}"
 
       - name: Upload images
         uses: actions/upload-artifact@v6
         with:
           name: xaga-6.12-images-${{ github.run_id }}-${{ github.run_attempt }}
-          path: ${{ steps.build.outputs.image_dir }}/*.img
+          path: ${{ runner.temp }}/xaga-6.12-images.tar.xz
           if-no-files-found: error
           compression-level: 0
           retention-days: 7
