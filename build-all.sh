@@ -272,10 +272,8 @@ fi
 DTB_TABLE_PAGE=4096 ./scripts/pack-all.sh dtbo >/dev/null
 ok "dtbo.img $(stat -c%s "$IMAGES_OUT/dtbo.img") bytes"
 
-./scripts/pack-all.sh vendor_dlkm >/dev/null 2>&1 || true
-if [ -f "$IMAGES_OUT/vendor_dlkm.img" ]; then
-    ok "vendor_dlkm.img $(stat -c%s "$IMAGES_OUT/vendor_dlkm.img") bytes"
-fi
+./scripts/pack-all.sh vendor_dlkm
+ok "vendor_dlkm.img $(stat -c%s "$IMAGES_OUT/vendor_dlkm.img") bytes"
 
 report_images boot.img vendor_boot.img dtbo.img vendor_dlkm.img
 
