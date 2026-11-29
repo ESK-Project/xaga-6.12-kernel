@@ -132,6 +132,8 @@ build_legacy_vendor_modules() {
     for dir in "${module_dirs[@]}"; do
         ./scripts/build-vendor-one.sh "$dir"
     done
+    # Refresh GenieZone's imported CRCs after trusted_mem exports are built.
+    ./scripts/build-vendor-one.sh drivers/misc/mediatek/geniezone
 }
 
 build_legacy() {
