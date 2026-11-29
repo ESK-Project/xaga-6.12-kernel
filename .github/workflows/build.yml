@@ -1,0 +1,87 @@
+name: Build Xaga 6.12
+
+on:
+  workflow_dispatch:
+    inputs:
+      legacy:
+        description: Keep the stock DTBO
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    env:
+      CLANG: /usr/lib/llvm-19
+
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Install build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            bc bison build-essential clang-19 cpio curl device-tree-compiler \
+            erofs-utils flex gcc-aarch64-linux-gnu kmod libdw-dev libelf-dev libssl-dev \
+            lld-19 llvm-19 lz4 mkbootimg xz-utils zstd
+          echo "$CLANG/bin" >> "$GITHUB_PATH"
+
+      - name: Install avbtool
+        if: inputs.legacy
+        run: |
+          curl --fail --silent --show-error --location \
+            'https://android.googlesource.com/platform/external/avb/+/refs/tags/android-14.0.0_r1/avbtool.py?format=TEXT' \
+            --output "$RUNNER_TEMP/avbtool.base64"
+          base64 --decode "$RUNNER_TEMP/avbtool.base64" > "$RUNNER_TEMP/avbtool"
+          chmod +x "$RUNNER_TEMP/avbtool"
+
+      - name: Build images
+        id: build
+        env:
+          LEGACY: ${{ inputs.legacy }}
+          STOCK_VBOOT: ${{ runner.temp }}/vendor_boot.img
+          BOOT_RAMDISK: ${{ github.workspace }}/prebuilt/gki_ramdisk.lz4
+          AVBTOOL: ${{ runner.temp }}/avbtool
+        run: |
+          tar -xJf prebuilt/vendor_boot.tar.xz -C "$RUNNER_TEMP"
+          image_dir=out/images
+          images=(boot.img vendor_boot.img vendor_dlkm.img)
+          if [ "$LEGACY" = true ]; then
+            image_dir=out/images/legacy
+            ./build-all.sh legacy 2>&1 | tee build.log
+          else
+            images+=(dtbo.img)
+            ./build-all.sh 2>&1 | tee build.log
+          fi
+
+          for image in "${images[@]}"; do
+            if [ ! -s "$image_dir/$image" ]; then
+              echo "Missing $image_dir/$image" >&2
+              exit 1
+            fi
+          done
+          echo "image_dir=$image_dir" >> "$GITHUB_OUTPUT"
+
+      - name: Upload images
+        uses: actions/upload-artifact@v6
+        with:
+          name: xaga-6.12-images-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ steps.build.outputs.image_dir }}/*.img
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+
+      - name: Upload build log
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v6
+        with:
+          name: xaga-6.12-log-${{ github.run_id }}-${{ github.run_attempt }}
+          path: build.log
+          if-no-files-found: ignore
+          retention-days: 7
