@@ -6,7 +6,7 @@ import shutil
 import subprocess
 import tempfile
 
-repo = Path(__file__).resolve().parents[1]
+repo = Path(__file__).resolve().parents[2]
 base = repo / 'vendor/device_modules/drivers/gpu/drm/mediatek/mediatek_v2'
 mml = '\n'.join(line for line in (base.parent / 'mml/mtk-mml.h').read_text().splitlines()
                 if not line.startswith('#include'))

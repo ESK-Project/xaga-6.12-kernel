@@ -5,7 +5,7 @@ import os
 import subprocess
 import tempfile
 
-repo = Path(__file__).resolve().parents[1]
+repo = Path(__file__).resolve().parents[2]
 base = repo / 'vendor/device_modules/drivers/gpu/mediatek/gpufreq/v2'
 source = '\n'.join(line for line in (base / 'gpufreq_xaga_legacy.c').read_text().splitlines()
                    if not line.startswith('#include'))

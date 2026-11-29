@@ -51,7 +51,7 @@ scripts/check-dtb.sh --merged "$OUT/reference.dtb"
 python3 scripts/mkdtimg.py dump "$STOCK_DTBO" --extract "$OUT/stock"
 scripts/check-dtb.sh legacy "$STOCK_DTBO" --index 0 \
     --ufdt "$UFDT_APPLY" --merged "$OUT/candidate.dtb"
-python3 scripts/dt-compare.py compare "$OUT/reference.dtb" "$OUT/candidate.dtb"
+uv run python scripts/dt-compare.py compare "$OUT/reference.dtb" "$OUT/candidate.dtb"
 ```
 
 Both stock overlays merged with DTC 1.8.1's `fdtoverlay` and Android 12 libufdt.
@@ -67,3 +67,8 @@ remain. Both original DTBO files retained their SHA-256 hashes.
 
 LK overlay application and live panel selection still need device
 validation.
+
+## Host tests
+
+Install Python 3.14 and the project dependencies with `uv sync`. Run the
+DT and packaging tests with `uv run pytest tests/dt tests/packaging`.

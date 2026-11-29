@@ -6,7 +6,7 @@ import shutil
 import subprocess
 import tempfile
 
-repo = Path(__file__).resolve().parents[1]
+repo = Path(__file__).resolve().parents[2]
 base = repo / 'vendor/device_modules/drivers/gpu/drm/mediatek/mediatek_v2'
 plane = (base / 'mtk_drm_plane.c').read_text()
 header = (base / 'mtk_drm_plane.h').read_text()

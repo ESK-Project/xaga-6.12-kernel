@@ -2,7 +2,7 @@
 """Exercise the real p73 open path with realistic I2C device naming."""
 from pathlib import Path
 import os, subprocess, tempfile
-repo = Path(__file__).resolve().parents[1]
+repo = Path(__file__).resolve().parents[2]
 source = (repo / 'vendor/device_modules/drivers/misc/mediatek/nfc/p73-spi/p73.c').read_text()
 start = source.index('static int p61_match_nfcc(')
 end = source.index('\n/**', source.index('static int p61_dev_open(', start))

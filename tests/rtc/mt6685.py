@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-2.0-only
 """Host regression tests for actual MT6685 RTC driver function bodies.
 
-Run: python3 tests/rtc_mt6685_test.py
+Run: python3 tests/rtc/mt6685.py
 Regmap, clocking, locking and RTC-core helpers are mocks: passing does not
 validate real SPMI timing, battery retention, suspend wakeup or Android boot.
 No device access is performed. Requires a C compiler with ASan/UBSan support.
@@ -15,7 +15,7 @@ import shutil
 import subprocess
 import tempfile
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 SOURCE = ROOT / "vendor/device_modules/drivers/rtc/rtc-mt6685.c"
 HEADER = ROOT / "vendor/device_modules/include/linux/mfd/mt6685/rtc.h"
 
