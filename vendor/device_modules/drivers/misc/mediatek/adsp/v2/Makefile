@@ -6,17 +6,9 @@ VERSION := v2
 ccflags-y += -I$(DEVICE_MODULES_PATH)/sound/soc/mediatek/common
 ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/adsp
 ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/adsp/include
-ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/clk/mediatek
 
 # target object
-# obj-${CONFIG_MTK_ADSP_V2} += adsp-$(VERSION).o
+obj-${CONFIG_MTK_ADSP_V2} += adsp-$(VERSION).o
 
-# adsp-$(VERSION)-objs += adsp_driver_$(VERSION).o
-# adsp-$(VERSION)-objs += adsp_clk_audio.o
-# adsp-$(VERSION)-objs += adsp_platform.o
-
-# XAGA-PORT: adsp-modules -- 恢复 classic make 规则（OSS 树只剩 include 路径）
-obj-$(CONFIG_MTK_ADSP_V2) += adsp-v2.o
-adsp-v2-objs += adsp_driver_v2.o
-adsp-v2-objs += adsp_clk_audio.o
-adsp-v2-objs += adsp_platform.o
+adsp-$(VERSION)-objs += adsp_driver_$(VERSION).o
+adsp-$(VERSION)-objs += adsp_clk_audio.o

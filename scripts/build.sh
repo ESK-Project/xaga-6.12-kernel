@@ -18,10 +18,16 @@
 #   all          kernel + vendor
 #   install      收集模块并分拣到 staging（vendor_boot / vendor_dlkm）
 #   dtb          设备树（基座 dtb + xaga.dtbo）
+#   features     严格 feature 模块入口（参数见 scripts/FEATURES.md）
 # ---------------------------------------------------------------------------
 set -euo pipefail
 
 WS=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+# Dispatch before include-directory generation: features --plan must only read.
+if [ "${1:-}" = features ]; then
+  shift
+  exec python3 "$WS/scripts/build-feature-module.py" "$@"
+fi
 # XAGA-PORT: 默认用宿主工具链（/usr/bin/clang 等），不再写死 AOSP clang-r536225 / llvm-19。
 CLANG=${CLANG:-/usr}
 KERNEL=$WS/kernel
@@ -30,14 +36,14 @@ DM=$WS/$DMREL
 OUT=${OUT:-$WS/out}
 JOBS=${JOBS:-$(nproc)}
 # bring-up：置 1 可让 modpost 只告警不致命（全局符号尚未闭合时仍能产出全部 .ko）
-MODPOST_WARN=${MODPOST_WARN:-0}
+case "${MODPOST_WARN:-}" in 1) MODPOST_WARN=1 ;; *) MODPOST_WARN= ;; esac
 
 # 厂商树各子模块的 include 目录（由 scripts/fix-includes.py 扫描生成，OSS 删空了各模块 Makefile 的 ccflags）
 # 厂商头文件扁平目录（避免上百个 -I 触发 ARG_MAX 参数列表过长）
 VENDOR_INC=""
 if [ -f "$WS/scripts/vendor-includes.txt" ]; then
   python3 "$WS/scripts/make-vendor-incdir.py" "${OUT:-$WS/out}" >/dev/null 2>&1 || true
-  [ -d "${OUT:-$WS/out}/vendor-inc" ] && VENDOR_INC="-I${OUT:-$WS/out}/vendor-inc"
+  [ -d "${OUT:-$WS/out}/vendor-inc" ] && VENDOR_INC="-idirafter ${OUT:-$WS/out}/vendor-inc"
 fi
 
 # ---- 目标设备/平台 ----------------------------------------------------------

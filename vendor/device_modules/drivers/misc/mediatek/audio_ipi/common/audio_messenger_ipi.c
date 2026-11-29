@@ -7,9 +7,12 @@
 
 #include <linux/string.h>
 #include <linux/spinlock.h>
+#include <linux/srcu.h>
 #include <linux/errno.h>
 
-#include <scp_audio_ipi.h>
+#if IS_ENABLED(CONFIG_MTK_AUDIO_CM4_SUPPORT)
+#include <scp_ipi.h>
+#endif
 
 #if IS_ENABLED(CONFIG_MTK_AUDIODSP_SUPPORT)
 #include <adsp_helper.h>
@@ -47,7 +50,8 @@
  * =============================================================================
  */
 
-recv_message_t recv_message_array[TASK_SCENE_SIZE];
+static recv_message_t __rcu recv_message_array[TASK_SCENE_SIZE];
+DEFINE_STATIC_SRCU(audio_rx_srcu);
 
 
 /*
@@ -145,10 +149,6 @@ bool check_print_msg_info(const struct ipi_msg_t *p_ipi_msg)
 	if (p_ipi_msg == NULL)
 		return false;
 
-	if (p_ipi_msg->task_scene == TASK_SCENE_AUD_DAEMON_A &&
-		p_ipi_msg->msg_id == AUDIO_DSP_TASK_DVFS_VOTE)
-		return true;
-
 	if (p_ipi_msg->msg_id == AUDIO_DSP_TASK_OPEN ||
 	    p_ipi_msg->msg_id == AUDIO_DSP_TASK_CLOSE ||
 	    p_ipi_msg->msg_id == AUDIO_DSP_TASK_HWPARAM ||
@@ -169,24 +169,13 @@ bool check_print_msg_info(const struct ipi_msg_t *p_ipi_msg)
 	    p_ipi_msg->msg_id == AUDIO_DSP_TASK_DLCOPY)
 		return false;
 
-	if (p_ipi_msg->task_scene == TASK_SCENE_DYNAMIC &&
-	    p_ipi_msg->msg_id == AUDIO_DSP_TASK_DLCOPY)
-		return false;
-
 	if (p_ipi_msg->task_scene == TASK_SCENE_VOIP &&
 	    p_ipi_msg->msg_id == AUDIO_DSP_TASK_DLCOPY)
 		return false;
 
 	if ((p_ipi_msg->task_scene == TASK_SCENE_CAPTURE_UL1 ||
 	     p_ipi_msg->task_scene == TASK_SCENE_CAPTURE_RAW ||
-	     p_ipi_msg->task_scene == TASK_SCENE_BLEUL ||
-	     p_ipi_msg->task_scene == TASK_SCENE_BTUL ||
-	     p_ipi_msg->task_scene == TASK_SCENE_HFCALL_DL ||
-#if IS_ENABLED(CONFIG_SND_SOC_MTK_AUTO_AUDIO_DSP)
-	     p_ipi_msg->task_scene == TASK_SCENE_CAPTURE_MCH ||
-#endif
-	     p_ipi_msg->task_scene == TASK_SCENE_UL_PROCESS ||
-	     p_ipi_msg->task_scene == TASK_SCENE_UL_PROCESS2) &&
+	     p_ipi_msg->task_scene == TASK_SCENE_BLEUL) &&
 	    (p_ipi_msg->msg_id == AUDIO_DSP_TASK_ULCOPY))
 		return false;
 
@@ -195,16 +184,6 @@ bool check_print_msg_info(const struct ipi_msg_t *p_ipi_msg)
 		return false;
 
 	if (p_ipi_msg->task_scene == TASK_SCENE_SPATIALIZER &&
-	    p_ipi_msg->msg_id == AUDIO_DSP_TASK_DLCOPY)
-		return false;
-
-	if ((p_ipi_msg->task_scene == TASK_SCENE_USB_DL ||
-	     p_ipi_msg->task_scene == TASK_SCENE_USB_UL) &&
-	    (p_ipi_msg->msg_id == 0x1234 ||
-	     p_ipi_msg->msg_id == 0x5678))
-		return false;
-
-	if (p_ipi_msg->task_scene == TASK_SCENE_HFCALL_MUSIC &&
 		p_ipi_msg->msg_id == AUDIO_DSP_TASK_DLCOPY)
 		return false;
 
@@ -212,26 +191,6 @@ bool check_print_msg_info(const struct ipi_msg_t *p_ipi_msg)
 	    p_ipi_msg->ack_type == AUDIO_IPI_MSG_ACK_BACK)
 		return true;
 
-#if IS_ENABLED(CONFIG_SND_SOC_MTK_AUTO_AUDIO_DSP)
-	if ((p_ipi_msg->task_scene == TASK_SCENE_PLAYBACK0 ||
-	    p_ipi_msg->task_scene == TASK_SCENE_PLAYBACK1 ||
-	    p_ipi_msg->task_scene == TASK_SCENE_PLAYBACK2 ||
-	    p_ipi_msg->task_scene == TASK_SCENE_PLAYBACK3 ||
-	    p_ipi_msg->task_scene == TASK_SCENE_PLAYBACK4 ||
-	    p_ipi_msg->task_scene == TASK_SCENE_PLAYBACK5 ||
-	    p_ipi_msg->task_scene == TASK_SCENE_PLAYBACK6 ||
-	    p_ipi_msg->task_scene == TASK_SCENE_PLAYBACK7 ||
-	    p_ipi_msg->task_scene == TASK_SCENE_PLAYBACK8 ||
-	    p_ipi_msg->task_scene == TASK_SCENE_PLAYBACK9 ||
-	    p_ipi_msg->task_scene == TASK_SCENE_PLAYBACK10 ||
-	    p_ipi_msg->task_scene == TASK_SCENE_PLAYBACK11 ||
-	    p_ipi_msg->task_scene == TASK_SCENE_PLAYBACK12 ||
-	    p_ipi_msg->task_scene == TASK_SCENE_PLAYBACK13 ||
-	    p_ipi_msg->task_scene == TASK_SCENE_PLAYBACK14 ||
-	    p_ipi_msg->task_scene == TASK_SCENE_PLAYBACK15) &&
-	    (p_ipi_msg->msg_id == AUDIO_DSP_TASK_DLCOPY))
-		return false;
-#endif
 	return false;
 }
 
@@ -263,8 +222,14 @@ static void audio_ipi_msg_dispatcher(int id, void *data, unsigned int len)
 		   p_ipi_msg->target_layer == AUDIO_IPI_LAYER_TO_HAL)
 		audio_ipi_dma_msg_to_hal(p_ipi_msg);
 	else {
-		if (recv_message_array[p_ipi_msg->task_scene] != NULL)
-			recv_message_array[p_ipi_msg->task_scene](p_ipi_msg);
+		recv_message_t callback;
+		int index = srcu_read_lock(&audio_rx_srcu);
+
+		callback = srcu_dereference(recv_message_array[p_ipi_msg->task_scene],
+					    &audio_rx_srcu);
+		if (callback)
+			callback(p_ipi_msg);
+		srcu_read_unlock(&audio_rx_srcu, index);
 	}
 }
 
@@ -278,22 +243,21 @@ static void audio_ipi_msg_dispatcher(int id, void *data, unsigned int len)
 
 void audio_messenger_ipi_init(void)
 {
+#if IS_ENABLED(CONFIG_MTK_AUDIO_CM4_SUPPORT)
+	int ret_scp = 0;
+#endif
 #if IS_ENABLED(CONFIG_MTK_AUDIODSP_SUPPORT)
 	int ret_adsp = 0;
 #endif
 	int i = 0;
 
-	/* XAGA-PORT: audio-ipi-scp-guard -- xaga 无音频 SCP，链接期隔离 */
-#if IS_ENABLED(CONFIG_MTK_SCP_AUDIO)
-	if (is_audio_scp_support()) {
-		int ret_scp = scp_audio_ipi_registration(
-			   SCP_AUDIO_IPI_AUDIO,
-			   audio_ipi_msg_dispatcher,
-			   "audio");
-
-		if (ret_scp != 0)
-			pr_notice("scp_audio_ipi_registration fail!!");
-	}
+#if IS_ENABLED(CONFIG_MTK_AUDIO_CM4_SUPPORT)
+	ret_scp = scp_ipi_registration(
+			  IPI_AUDIO,
+			  audio_ipi_msg_dispatcher,
+			  "audio");
+	if (ret_scp != 0)
+		pr_notice("scp_ipi_registration fail!!");
 #endif
 
 #if IS_ENABLED(CONFIG_MTK_AUDIODSP_SUPPORT)
@@ -306,7 +270,7 @@ void audio_messenger_ipi_init(void)
 #endif
 
 	for (i = 0; i < TASK_SCENE_SIZE; i++)
-		recv_message_array[i] = NULL;
+		RCU_INIT_POINTER(recv_message_array[i], NULL);
 }
 
 
@@ -317,7 +281,10 @@ void audio_reg_recv_message(uint8_t task_scene, recv_message_t recv_message)
 		return;
 	}
 
-	recv_message_array[task_scene] = recv_message;
+	rcu_assign_pointer(recv_message_array[task_scene], recv_message);
+	/* NULL unregisters a consumer in process context and drains readers. */
+	if (!recv_message)
+		synchronize_srcu(&audio_rx_srcu);
 }
 
 

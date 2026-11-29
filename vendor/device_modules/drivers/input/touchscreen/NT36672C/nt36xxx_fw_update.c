@@ -1152,6 +1152,9 @@ int32_t nvt_update_firmware(const char *firmware_name)
 {
 	int32_t ret = 0;
 
+#if IS_ENABLED(CONFIG_TOUCHSCREEN_XIAOMI_TOUCHFEATURE)
+	ts->touchfeature_fw_ready = false;
+#endif
 	/* request bin file in "/etc/firmware" */
 	ret = update_firmware_request(firmware_name);
 	if (ret) {
@@ -1184,6 +1187,17 @@ int32_t nvt_update_firmware(const char *firmware_name)
 	if (ret) {
 		NVT_ERR("nvt_get_fw_info failed. (%d)\n", ret);
 	}
+#if IS_ENABLED(CONFIG_TOUCHSCREEN_XIAOMI_TOUCHFEATURE)
+	/* MP firmware has a different command set; restore only normal images. */
+	if (!ret && (!strcmp(firmware_name, ts->fw_name) ||
+		     !strcmp(firmware_name, DEFAULT_DEBUG_FW_NAME))) {
+		ret = nvt_check_fw_reset_state(RESET_STATE_REK);
+		if (!ret)
+			ret = nvt_touchfeature_restore_locked();
+		if (ret < 0)
+			dev_err(&ts->client->dev, "TouchFeature restore failed: %d\n", ret);
+	}
+#endif
 
 download_fail:
 	if (!IS_ERR_OR_NULL(bin_map)) {

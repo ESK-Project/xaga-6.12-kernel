@@ -14,4 +14,7 @@ nt36672c-y += nt36xxx.o
 nt36672c-y += nt36xxx_fw_update.o
 nt36672c-y += nt36xxx_ext_proc.o
 nt36672c-y += nt36xxx_mp_ctrlram.o
+# Shared state lives in xiaomi_touch.ko when the vendor HAL is enabled.
+ifeq ($(filter y m,$(CONFIG_TOUCHSCREEN_XIAOMI_TOUCHFEATURE)),)
 nt36672c-y += double_click.o
+endif

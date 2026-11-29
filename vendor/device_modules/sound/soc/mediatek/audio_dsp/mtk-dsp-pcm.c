@@ -45,65 +45,38 @@ static const struct snd_pcm_hardware audio_dsp_hardware = {
 };
 
 static char *dsp_task_dsp_name[AUDIO_TASK_DAI_NUM] = {
-	[AUDIO_TASK_VOIP_ID]        = "mtk-dsp-voip",
-	[AUDIO_TASK_PRIMARY_ID]     = "mtk-dsp-primary",
-	[AUDIO_TASK_OFFLOAD_ID]     = "mtk-dsp-offload",
-	[AUDIO_TASK_DEEPBUFFER_ID]  = "mtk-dsp-deep",
-	[AUDIO_TASK_DYNAMIC_ID]     = "mtk-dsp-dynamic",
-	[AUDIO_TASK_PLAYBACK_ID]    = "mtk-dsp-playback",
-	[AUDIO_TASK_MUSIC_ID]       = "mtk-dsp-music",
-	[AUDIO_TASK_CAPTURE_UL1_ID] = "mtk-dsp-capture1",
-	[AUDIO_TASK_A2DP_ID]        = "mtk-dsp-a2dp",
-	[AUDIO_TASK_BLEDL_ID]       = "mtk-dsp-bledl",
-	[AUDIO_TASK_BLEUL_ID]       = "mtk-dsp-bleul",
-	[AUDIO_TASK_BTDL_ID]        = "mtk-dsp-btdl",
-	[AUDIO_TASK_BTUL_ID]        = "mtk-dsp-btul",
-	[AUDIO_TASK_HFCALL_DL_ID]   = "mtk-dsp-hfcalldl",
-	[AUDIO_TASK_HFCALL_UL_ID]   = "mtk-dsp-hfcallul",
-	[AUDIO_TASK_HFCALL_MUSIC_ID] = "mtk-dsp-hfcallmusic",
-	[AUDIO_TASK_DATAPROVIDER_ID] = "mtk-dsp-dataprovider",
-	[AUDIO_TASK_CALL_FINAL_ID]  = "mtk-dsp-call-final",
-	[AUDIO_TASK_FAST_ID]        = "mtk-dsp-fast",
-	[AUDIO_TASK_SPATIALIZER_ID] = "mtk-dsp-spatializer",
-	[AUDIO_TASK_KTV_ID]         = "mtk-dsp-ktv",
-	[AUDIO_TASK_CAPTURE_RAW_ID] = "mtk-dsp-capture-raw",
-	[AUDIO_TASK_FM_ADSP_ID]     = "mtk-dsp-fm",
-	[AUDIO_TASK_UL_PROCESS_ID]  = "mtk-dsp-ulproc",
-	[AUDIO_TASK_ECHO_REF_ID]    = "mtk-dsp-echoref",
-	[AUDIO_TASK_ECHO_REF_DL_ID] = "mtk-dsp-echodl",
-	[AUDIO_TASK_USBDL_ID]       = "mtk-dsp-usbdl",
-	[AUDIO_TASK_USBUL_ID]       = "mtk-dsp-usbul",
-	[AUDIO_TASK_MDDL_ID]        = "mtk-dsp-mddl",
-	[AUDIO_TASK_MDUL_ID]        = "mtk-dsp-mdul",
-	[AUDIO_TASK_CALLDL_ID]      = "mtk-dsp-calldl",
-	[AUDIO_TASK_CALLUL_ID]      = "mtk-dsp-callul",
-	[AUDIO_TASK_UL_PROCESS2_ID] = "mtk-dsp-ulproc2",
-#if IS_ENABLED(CONFIG_SND_SOC_MTK_AUTO_AUDIO_DSP)
-	[AUDIO_TASK_HFP_CLIENT_RX_ADSP_ID]      = "mtk-dsp-hfp-client-rx",
-	[AUDIO_TASK_HFP_CLIENT_TX_ADSP_ID]      = "mtk-dsp-hfp-client-tx",
-	[AUDIO_TASK_ANC_ADSP_ID]    = "mtk-dsp-anc",
-	[AUDIO_TASK_EXTSTREAM1_ADSP_ID]   = "mtk-dsp-extstream1",
-	[AUDIO_TASK_EXTSTREAM2_ADSP_ID]   = "mtk-dsp-extstream2",
-	[AUDIO_TASK_SUB_PLAYBACK_ID]   = "mtk-dsp-sub-playback",
-	[AUDIO_TASK_PLAYBACK0_ID]   = "mtk-dsp-playback0",
-	[AUDIO_TASK_PLAYBACK1_ID]   = "mtk-dsp-playback1",
-	[AUDIO_TASK_PLAYBACK2_ID]   = "mtk-dsp-playback2",
-	[AUDIO_TASK_PLAYBACK3_ID]   = "mtk-dsp-playback3",
-	[AUDIO_TASK_PLAYBACK4_ID]   = "mtk-dsp-playback4",
-	[AUDIO_TASK_PLAYBACK5_ID]   = "mtk-dsp-playback5",
-	[AUDIO_TASK_PLAYBACK6_ID]   = "mtk-dsp-playback6",
-	[AUDIO_TASK_PLAYBACK7_ID]   = "mtk-dsp-playback7",
-	[AUDIO_TASK_PLAYBACK8_ID]   = "mtk-dsp-playback8",
-	[AUDIO_TASK_PLAYBACK9_ID]   = "mtk-dsp-playback9",
-	[AUDIO_TASK_PLAYBACK10_ID]   = "mtk-dsp-playback10",
-	[AUDIO_TASK_PLAYBACK11_ID]   = "mtk-dsp-playback11",
-	[AUDIO_TASK_PLAYBACK12_ID]   = "mtk-dsp-playback12",
-	[AUDIO_TASK_PLAYBACK13_ID]   = "mtk-dsp-playback13",
-	[AUDIO_TASK_PLAYBACK14_ID]   = "mtk-dsp-playback14",
-	[AUDIO_TASK_PLAYBACK15_ID]   = "mtk-dsp-playback15",
-	[AUDIO_TASK_CAPTURE_MCH_ID] = "mtk-dsp-capture-mch",
-#endif
+	[AUDIO_TASK_VOIP_ID]        = "mtk_dsp_voip",
+	[AUDIO_TASK_PRIMARY_ID]     = "mtk_dsp_primary",
+	[AUDIO_TASK_OFFLOAD_ID]     = "mtk_dsp_offload",
+	[AUDIO_TASK_DEEPBUFFER_ID]  = "mtk_dsp_deep",
+	[AUDIO_TASK_PLAYBACK_ID]    = "mtk_dsp_playback",
+	[AUDIO_TASK_MUSIC_ID]       = "mtk_dsp_music",
+	[AUDIO_TASK_CAPTURE_UL1_ID] = "mtk_dsp_capture1",
+	[AUDIO_TASK_A2DP_ID]        = "mtk_dsp_a2dp",
+	[AUDIO_TASK_BLEDL_ID]       = "mtk_dsp_bledl",
+	[AUDIO_TASK_BLEUL_ID]       = "mtk_dsp_bleul",
+	[AUDIO_TASK_DATAPROVIDER_ID] = "mtk_dsp_dataprovider",
+	[AUDIO_TASK_CALL_FINAL_ID]  = "mtk_dsp_call_final",
+	[AUDIO_TASK_FAST_ID]        = "mtk_dsp_fast",
+	[AUDIO_TASK_KTV_ID]         = "mtk_dsp_ktv",
+	[AUDIO_TASK_CAPTURE_RAW_ID] = "mtk_dsp_capture_raw",
+	[AUDIO_TASK_FM_ADSP_ID]     = "mtk_dsp_fm",
+	[AUDIO_TASK_SPATIALIZER_ID] = "mtk_dsp_spatializer",
 };
+
+/* Accept both the native binding and the shipped hyphenated DT. */
+static int dsp_read_u32_array(struct device_node *node, const char *name,
+			      u32 *values, size_t count)
+{
+	char alias[64];
+
+	if (of_find_property(node, name, NULL))
+		return of_property_read_u32_array(node, name, values, count);
+	if (strscpy(alias, name, sizeof(alias)) < 0)
+		return -EINVAL;
+	strreplace(alias, '_', '-');
+	return of_property_read_u32_array(node, alias, values, count);
+}
 
 static int dsp_pcm_taskattr_init(struct platform_device *pdev)
 {
@@ -118,7 +91,7 @@ static int dsp_pcm_taskattr_init(struct platform_device *pdev)
 
 	if (pdev->dev.of_node) {
 		for (dsp_id = 0; dsp_id < AUDIO_TASK_DAI_NUM; dsp_id++) {
-			ret = of_property_read_u32_array(pdev->dev.of_node,
+			ret = dsp_read_u32_array(pdev->dev.of_node,
 						 dsp_task_dsp_name[dsp_id],
 						 (unsigned int *)&task_attr,
 						 SND_DSP_DTS_SIZE);
@@ -143,114 +116,99 @@ static int dsp_pcm_taskattr_init(struct platform_device *pdev)
 		dump_all_task_attr();
 
 		/* get dsp version */
-		ret = of_property_read_u32(pdev->dev.of_node,
-					   "mtk-dsp-ver",
-					   &dsp->dsp_ver);
+		ret = dsp_read_u32_array(pdev->dev.of_node,
+					"mtk_dsp_ver", &dsp->dsp_ver, 1);
 		if (ret != 0)
-			pr_info("%s mtk-dsp-ver error\n", __func__);
+			pr_info("%s mtk_dsp_ver error\n", __func__);
 
-		ret = of_property_read_u32(pdev->dev.of_node,
-			"swdsp-smartpa-process-enable",
-			&(task_attr.task_property));
+		ret = dsp_read_u32_array(pdev->dev.of_node,
+			"swdsp_smartpa_process_enable",
+			&task_attr.spk_protect_in_dsp, 1);
 		if (ret)
-			task_attr.task_property = 0;
-		set_task_attr(AUDIO_TASK_PLAYBACK_ID, ADSP_TASK_ATTR_PROPERTY,
-			      task_attr.task_property);
+			task_attr.spk_protect_in_dsp = 0;
 
-		/* a2dp irq clear in adsp */
-		ret = of_property_read_u32(pdev->dev.of_node,
-			"mtk-dsp-a2dp-irq",
-			&(task_attr.task_property));
-		if (ret)
-			task_attr.task_property = 0;
-		set_task_attr(AUDIO_TASK_A2DP_ID, ADSP_TASK_ATTR_PROPERTY,
-			      task_attr.task_property);
-
-		ret = of_property_read_u32(pdev->dev.of_node,
-			"adsp-dynamic-buffer",
-			&(task_attr.kernel_dynamic_config));
-		if (ret)
-			task_attr.kernel_dynamic_config = 0;
-		set_task_attr(AUDIO_TASK_PLAYBACK_ID, ADSP_TASK_ATTR_KERNEL_LATENCY_SUPPORT,
-			      task_attr.kernel_dynamic_config);
+		set_task_attr(AUDIO_TASK_PLAYBACK_ID, ADSP_TASK_ATTR_SMARTPA,
+			      task_attr.spk_protect_in_dsp);
 	}
 	return 0;
 }
 
 static int dsp_pcm_dev_probe(struct platform_device *pdev)
 {
+	struct device *dev = &pdev->dev;
 	struct mtk_base_dsp *dsp;
-	int ret = 0;
+	int ret;
 
-	dsp = devm_kzalloc(&pdev->dev, sizeof(struct mtk_base_dsp), GFP_KERNEL);
+	dsp = devm_kzalloc(dev, sizeof(*dsp), GFP_KERNEL);
 	if (!dsp)
 		return -ENOMEM;
 
-	/*  register dsp dai driver*/
-	dai_dsp_register(pdev, dsp);
+	ret = dai_dsp_register(pdev, dsp);
+	if (ret)
+		return ret;
 	dsp->mtk_dsp_hardware = &audio_dsp_hardware;
-
-	dsp->dev = &pdev->dev;
-
+	dsp->dev = dev;
 	dsp->request_dram_resource = dsp_dram_request;
 	dsp->release_dram_resource = dsp_dram_release;
-
 	dsp->dsp_ipi_ops.ipi_message_callback = mtk_dsp_pcm_ipi_recv;
 	dsp->dsp_ipi_ops.ipi_handler = mtk_dsp_handler;
-
 	platform_set_drvdata(pdev, dsp);
-	pm_runtime_enable(&pdev->dev);
+	pm_runtime_enable(dev);
 
-	if (pdev->dev.of_node) {
-		pr_info("%s of_node->name:%s fullname:%s\n", __func__,
-			pdev->dev.of_node->name, pdev->dev.of_node->full_name);
-	}
-
-	ret = snd_soc_register_component(&pdev->dev,
-					 &mtk_dsp_pcm_platform,
-					 dsp->dai_drivers,
-					 dsp->num_dai_drivers);
-	if (ret) {
-		dev_info(&pdev->dev, "%s() err_platform: %d\n", __func__, ret);
-		goto err_platform;
-	}
-
-	set_ipi_recv_private((void *)dsp);
-	set_dsp_base((void *)dsp);
+	set_ipi_recv_private(dsp);
+	set_dsp_base(dsp);
 	dsp_pcm_taskattr_init(pdev);
 
 	ret = init_mtk_adsp_dram_segment();
-	if (ret) {
-		pr_info("%s(), init_mtk_adsp_dram_segment fail: %d\n",
-			__func__, ret);
-		goto err_platform;
-	}
-
+	if (ret)
+		goto err_mem;
 	ret = mtk_adsp_init_gen_pool(dsp);
-	if (ret) {
-		pr_info("init_gen_pool fail\n");
-		goto err_platform;
-	}
+	if (ret)
+		goto err_mem;
 
-	/* set adsp shared memory cacheable by using ADSP MPU */
+	/* Preserve the native firmware setup before exposing the component. */
 	if (dsp->dsp_ver) {
 		ret = set_mtk_adsp_mpu_sharedram(AUDIO_DSP_AFE_SHARE_MEM_ID);
 		if (ret)
-			pr_info("set_mtk_adsp_mpu_sharedram fail\n");
+			dev_info(dev, "set_mtk_adsp_mpu_sharedram failed: %d\n", ret);
 	}
 	ret = mtk_init_adsp_audio_share_mem(dsp);
-	if (ret) {
-		pr_info("init share mem fail\n");
-		goto err_platform;
-	}
+	if (ret)
+		goto err_mem;
 
 	mtk_audio_register_notify();
-
-err_platform:
+	ret = snd_soc_register_component(dev, &mtk_dsp_pcm_platform,
+					dsp->dai_drivers, dsp->num_dai_drivers);
+	if (ret)
+		goto err_notify;
 	return 0;
+
+err_notify:
+	mtk_audio_unregister_notify();
+err_mem:
+	set_ipi_recv_private(NULL);
+	set_dsp_base(NULL);
+	mtk_adsp_free_gen_pool(dsp);
+	pm_runtime_disable(dev);
+	platform_set_drvdata(pdev, NULL);
+	return dev_err_probe(dev, ret, "failed to initialize audio DSP\n");
+}
+
+static void dsp_pcm_dev_remove(struct platform_device *pdev)
+{
+	struct mtk_base_dsp *dsp = platform_get_drvdata(pdev);
+
+	snd_soc_unregister_component(&pdev->dev);
+	mtk_audio_unregister_notify();
+	set_ipi_recv_private(NULL);
+	set_dsp_base(NULL);
+	mtk_adsp_free_gen_pool(dsp);
+	pm_runtime_disable(&pdev->dev);
+	platform_set_drvdata(pdev, NULL);
 }
 
 static const struct of_device_id dsp_pcm_dt_match[] = {
+	{ .compatible = "mediatek,snd_audio_dsp", },
 	{ .compatible = "mediatek,snd-audio-dsp", },
 	{},
 };
@@ -258,11 +216,12 @@ MODULE_DEVICE_TABLE(of, dsp_pcm_dt_match);
 
 static struct platform_driver dsp_pcm_driver = {
 	.driver = {
-		   .name = "snd-audio-dsp",
+		   .name = "snd_audio_dsp",
 		   .owner = THIS_MODULE,
 		   .of_match_table = dsp_pcm_dt_match,
 	},
 	.probe = dsp_pcm_dev_probe,
+	.remove = dsp_pcm_dev_remove,
 };
 
 module_platform_driver(dsp_pcm_driver);

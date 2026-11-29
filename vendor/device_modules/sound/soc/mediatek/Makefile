@@ -63,7 +63,10 @@ obj-$(CONFIG_SND_SOC_MTK_AUDIO_DSP) += audio_dsp/
 #scp ultra sound related code
 obj-$(CONFIG_MTK_ULTRASND_PROXIMITY) += ultrasound/
 
+# MT6895 uses the native CM4/HIFI3 transport in audio_ipi, not RV55 mailbox.
+ifeq ($(CONFIG_DEVICE_MODULES_SND_SOC_MT6895),)
 obj-$(CONFIG_SND_SOC_MTK_AUDIO_DSP) += audio_scp/
+endif
 
 # include path
 subdir-ccflags-y += $(XAGA_WERROR) -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/include/mt-plat

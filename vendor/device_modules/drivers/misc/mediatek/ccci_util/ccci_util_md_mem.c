@@ -7,6 +7,8 @@
 #include <linux/device.h>
 #include <linux/module.h>
 #include <linux/kernel.h>
+#include <linux/mm.h>
+#include <linux/overflow.h>
 #include <linux/err.h>
 #include <linux/kdev_t.h>
 #include <linux/slab.h>
@@ -52,7 +54,10 @@ static struct rt_smem_region_lk_fmt *s_smem_hash_tbl[SMEM_USER_MAX];
 /******************************************************************************
  * Legacy chip compatible code start
  ******************************************************************************/
-#define BANK4_DRDI_SMEM_SIZE	(512 * 1024)
+#define BANK4_DRDI_SMEM_SIZE	(64 * 1024)
+static unsigned int s_legacy_nc_smem_size;
+static u64 s_legacy_nc_smem_base;
+static u32 s_legacy_nc_md_offset;
 /* For legacy compatible: gen6297 */
 static struct rt_smem_region_lk_fmt gen6297_noncacheable_tbl[] = {
 /*
@@ -77,7 +82,7 @@ static struct rt_smem_region_lk_fmt gen6297_noncacheable_tbl[] = {
 {0ULL, 0ULL, {SMEM_USER_RAW_USB,	0,	4*1024,	0,	0,	0}},
 {0ULL, 0ULL, {SMEM_USER_RAW_AUDIO,	0,	52*1024, 0,	SMEM_NO_CLR_FIRST, 0}},
 {0ULL, 0ULL, {SMEM_USER_CCISM_MCU,	0, (720+1)*1024, 0,	SMEM_NO_CLR_FIRST, 0}},
-{0ULL, 0ULL, {SMEM_USER_CCISM_MCU_EXP,   0, (120+1)*1024,	SMEM_NO_CLR_FIRST, 0}},
+{0ULL, 0ULL, {SMEM_USER_CCISM_MCU_EXP,   0, (120+1)*1024, 0, SMEM_NO_CLR_FIRST, 0}},
 #ifdef MTK_TC10_FEATURE_BIG_DATA
 {0ULL, 0ULL, {SMEM_USER_MD_BIGDATA,	0,	2048,	0,	0,	0}},
 {0ULL, 0ULL, {SMEM_USER_MD_IPCA_BIGDATA,0,	128,	0,	0,	0}},
@@ -85,7 +90,7 @@ static struct rt_smem_region_lk_fmt gen6297_noncacheable_tbl[] = {
 #else
 {0ULL, 0ULL, {SMEM_USER_RESERVED,        0, 18*1024,	0,	0,	0}},
 #endif
-{0ULL, 0ULL, {SMEM_USER_MD_DRDI,         0, 0, 0, SMEM_NO_CLR_FIRST, 0}},
+{0ULL, 0ULL, {SMEM_USER_MD_DRDI,         0, BANK4_DRDI_SMEM_SIZE, 0, SMEM_NO_CLR_FIRST, 0}},
 };
 
 static struct rt_smem_region_lk_fmt gen6297_cacheable_tbl[] = {
@@ -238,7 +243,11 @@ void nc_smem_info_parsing_for_lk(void)
 		return;
 	}
 
-	size = num * sizeof(struct nc_smem_update_node);
+	if (!num || num > INT_MAX / sizeof(*s_nc_update_layout)) {
+		CCCI_UTIL_ERR_MSG("invalid nc_smem_info_ext_num %u\n", num);
+		return;
+	}
+	size = num * sizeof(*s_nc_update_layout);
 	s_nc_update_layout = kzalloc(size, GFP_KERNEL);
 	if (s_nc_update_layout == NULL) {
 		CCCI_UTIL_ERR_MSG("s_nc_update_layout:alloc nc_layout fail\n");
@@ -258,6 +267,8 @@ void nc_smem_info_parsing_for_lk(void)
 			s_nc_update_layout[i].md_offset, s_nc_update_layout[i].size);
 		for(j = 0; j < ARRAY_SIZE(gen6297_noncacheable_tbl); j++) {
 			if(gen6297_noncacheable_tbl[j].inf.id == s_nc_update_layout[i].id) {
+				/* Legacy CCCI consumes the AP offset, not a separate MD view. */
+				gen6297_noncacheable_tbl[j].inf.ap_offset = s_nc_update_layout[i].ap_offset;
 				gen6297_noncacheable_tbl[j].inf.size = s_nc_update_layout[i].size;
 				CCCI_UTIL_INF_MSG("Update <%d> size 0x%08x\n",
 					gen6297_noncacheable_tbl[j].inf.id, gen6297_noncacheable_tbl[j].inf.size);
@@ -271,7 +282,8 @@ void nc_smem_info_parsing_for_lk(void)
 static int cmpt_nc_smem_layout_init(struct rt_smem_region_lk_fmt tbl[], unsigned int num)
 {
 	unsigned int i;
-	unsigned long long ap_phy_base = 0ULL;
+	unsigned long long ap_phy_base = 0ULL, ap_phy_end;
+	u32 md_base_offset;
 	int tmp_sz;
 	unsigned int tmp_u_sz;
 	struct _smem_layout nc_layout;
@@ -285,17 +297,24 @@ static int cmpt_nc_smem_layout_init(struct rt_smem_region_lk_fmt tbl[], unsigned
 		pr_info("ccci: %s nc layout find fail\n", __func__);
 		return -1;
 	}
-	ap_phy_base = nc_layout.base_addr;
+	if (!nc_layout.ap_md1_smem_size)
+		return -EINVAL;
+	if (check_add_overflow(nc_layout.base_addr,
+		(unsigned long long)nc_layout.ap_md1_smem_offset, &ap_phy_base) ||
+	    check_add_overflow(ap_phy_base,
+		(unsigned long long)nc_layout.ap_md1_smem_size, &ap_phy_end))
+		return -EOVERFLOW;
+	/* Match the legacy 32 MiB BANK4 remap, derived from the AP MD1 base. */
+	md_base_offset = ap_phy_base & (0x02000000 - 1);
+	if ((u64)md_base_offset + 0x40000000ULL + nc_layout.ap_md1_smem_size >
+	    (1ULL << 32))
+		return -EOVERFLOW;
 	for (i = 0; i < num; i++) {
-		if (i == 0) {
-			tbl[i].ap_phy = ap_phy_base;
-			tbl[i].inf.ap_offset = 0;
-			tbl[i].inf.md_offset = 0;
-		} else {
-			tbl[i].ap_phy = tbl[i - 1].ap_phy + tbl[i - 1].inf.size;
-			tbl[i].inf.ap_offset = tbl[i - 1].inf.ap_offset + tbl[i - 1].inf.size;
-			tbl[i].inf.md_offset = tbl[i - 1].inf.md_offset + tbl[i - 1].inf.size;
-		}
+		/* A zero offset after the first entry retains legacy auto-layout. */
+		if (i && !tbl[i].inf.ap_offset &&
+		    check_add_overflow(tbl[i - 1].inf.ap_offset,
+			tbl[i - 1].inf.size, &tbl[i].inf.ap_offset))
+			return -EOVERFLOW;
 
 		switch (tbl[i].inf.id) {
 		case SMEM_USER_RAW_PHY_CAP:
@@ -342,8 +361,20 @@ static int cmpt_nc_smem_layout_init(struct rt_smem_region_lk_fmt tbl[], unsigned
 		default:
 			break;
 		}
+		if (tbl[i].inf.ap_offset > nc_layout.ap_md1_smem_size ||
+		    tbl[i].inf.size > nc_layout.ap_md1_smem_size - tbl[i].inf.ap_offset)
+			return -EINVAL;
+		tbl[i].ap_phy = ap_phy_base + tbl[i].inf.ap_offset;
+		if (check_add_overflow(md_base_offset, tbl[i].inf.ap_offset,
+			&tbl[i].inf.md_offset) ||
+		    (u64)tbl[i].inf.md_offset + 0x40000000ULL +
+			tbl[i].inf.size > (1ULL << 32))
+			return -EOVERFLOW;
 	}
-
+	/* The LK reservation includes holes; a sum of region sizes does not. */
+	s_legacy_nc_smem_size = nc_layout.ap_md1_smem_size;
+	s_legacy_nc_smem_base = ap_phy_base;
+	s_legacy_nc_md_offset = md_base_offset;
 	return 0;
 }
 
@@ -529,9 +560,10 @@ static void md_nc_smem_size_cal(struct rt_smem_region_lk_fmt tbl[], unsigned int
 {
 	unsigned int i;
 
-	s_md_nc_smem_size = 0;
-	for (i = 0; i < num; i++)
-		s_md_nc_smem_size += tbl[i].inf.size;
+	s_md_nc_smem_size = s_legacy_nc_smem_size;
+	if (!s_legacy_nc_smem_size)
+		for (i = 0; i < num; i++)
+			s_md_nc_smem_size += tbl[i].inf.size;
 
 	s_md_nc_smem_mpu_size = s_md_nc_smem_size;
 }
@@ -630,14 +662,17 @@ static int map_and_update_tbl(struct rt_smem_region_lk_fmt *tbl, u32 start, u32 
 				u64 base, u32 size)
 {
 	void __iomem *vir_addr;
-	u32 i;
+	u32 i, map_size, page_offset = offset_in_page(base);
 
 	if (size == 0) {
 		pr_info("ccci: %s for 0x%016llx smem size is 0, by pass map table!!!\n",
 			__func__, base);
 		return -1;
 	}
-	vir_addr = ccci_map_phy_addr(base, size);
+	/* ccci_map_phy_addr rounds down to a page: retain the leading bytes. */
+	if (check_add_overflow(size, page_offset, &map_size))
+		return -EOVERFLOW;
+	vir_addr = ccci_map_phy_addr(base, map_size);
 	if (!vir_addr) {
 		pr_info("ccci: %s for 0x%016llx[0x%08x] smem fail\n", __func__, base, size);
 		return -1;
@@ -647,47 +682,53 @@ static int map_and_update_tbl(struct rt_smem_region_lk_fmt *tbl, u32 start, u32 
 				base, size, (u64)vir_addr, start, end);
 
 	for (i = start; i <= end; i++)
-		tbl[i].ap_vir = (u64)vir_addr + tbl[i].inf.ap_offset - tbl[start].inf.ap_offset;
+		tbl[i].ap_vir = (u64)vir_addr + page_offset +
+			tbl[i].inf.ap_offset - tbl[start].inf.ap_offset;
 
 	return 0;
 }
 
 static int map_phy_to_kernel(struct rt_smem_region_lk_fmt *tbl, u32 num)
 {
-	unsigned int size = 0, i, start_idx;
-	unsigned long long start_addr;
-	unsigned int state = 0; //0: find start, 1: find end
+	unsigned int size = 0, i, start_idx = 0;
+	unsigned long long start_addr = 0, end_addr;
+	bool active = false;
 	int ret;
 
 	for (i = 0; i < num; i++) {
-		if (tbl[i].inf.id < SMEM_USER_MAX)
+		if (tbl[i].inf.id >= 0 && tbl[i].inf.id < SMEM_USER_MAX)
 			s_smem_hash_tbl[tbl[i].inf.id] = &tbl[i];
 		else
 			pr_info("ccci: %s un-support id: %d\n", __func__, tbl[i].inf.id);
 
-		if (state == 0) {
-			if (tbl[i].inf.flags & SMEM_ATTR_NO_MAP)
-				continue;
-
+		if (check_add_overflow(tbl[i].ap_phy,
+			(unsigned long long)tbl[i].inf.size, &end_addr))
+			return -EOVERFLOW;
+		/* Do not include an LK hole or a different offset view in one map. */
+		if (active && ((tbl[i].inf.flags & SMEM_ATTR_NO_MAP) ||
+		    tbl[i].ap_phy != start_addr + size ||
+		    (u64)tbl[start_idx].inf.ap_offset + size != tbl[i].inf.ap_offset)) {
+			if (size) {
+				ret = map_and_update_tbl(tbl, start_idx, i - 1, start_addr, size);
+				if (ret < 0)
+					return ret;
+			}
+			active = false;
+		}
+		if (tbl[i].inf.flags & SMEM_ATTR_NO_MAP)
+			continue;
+		if (!active) {
 			start_addr = tbl[i].ap_phy;
 			size = tbl[i].inf.size;
 			start_idx = i;
-			state = 1;
-		} else {
-			if (tbl[i].inf.flags & SMEM_ATTR_NO_MAP) {
-				state = 0;
-				if (size == 0)
-					continue;
-				ret = map_and_update_tbl(tbl, start_idx, i - 1, start_addr, size);
-				if (ret < 0)
-					return -1;
-			} else
-				size += tbl[i].inf.size;
+			active = true;
+		} else if (check_add_overflow(size, tbl[i].inf.size, &size)) {
+			return -EOVERFLOW;
 		}
 	}
 
-	if (state)
-		return map_and_update_tbl(tbl, start_idx, i - 1, start_addr, size);
+	if (active && size)
+		return map_and_update_tbl(tbl, start_idx, num - 1, start_addr, size);
 
 	return 0;
 }
@@ -838,12 +879,16 @@ unsigned int mtk_ccci_get_md_nc_smem_inf(void __iomem **o_ap_vir, phys_addr_t *o
 						u32 *o_md_phy)
 {
 	if (s_md_nc_smem_tbl && s_md_nc_smem_item_num) {
+		/* Legacy per-region maps need not cover one contiguous total VA. */
 		if (o_ap_vir)
-			*o_ap_vir = (void __iomem *)s_md_nc_smem_tbl[0].ap_vir;
+			*o_ap_vir = s_legacy_nc_smem_size ? NULL :
+				(void __iomem *)s_md_nc_smem_tbl[0].ap_vir;
 		if (o_ap_phy)
-			*o_ap_phy = s_md_nc_smem_tbl[0].ap_phy;
+			*o_ap_phy = s_legacy_nc_smem_size ? s_legacy_nc_smem_base :
+				s_md_nc_smem_tbl[0].ap_phy;
 		if (o_md_phy)
-			*o_md_phy = s_md_nc_smem_tbl[0].inf.md_offset + 0x40000000;
+			*o_md_phy = (s_legacy_nc_smem_size ? s_legacy_nc_md_offset :
+				s_md_nc_smem_tbl[0].inf.md_offset) + 0x40000000;
 
 		return s_md_nc_smem_size;
 	}

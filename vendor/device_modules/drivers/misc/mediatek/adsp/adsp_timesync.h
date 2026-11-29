@@ -17,9 +17,9 @@ enum {
 	APTIME_FREEZE    = 1,
 };
 
+void adsp_timesync_stop(void);
 void adsp_timesync_suspend(u32 fz);
 void adsp_timesync_resume(void);
 int adsp_timesync_init(void);
 
 #endif // _ADSP_TIMESYNC_H_
-

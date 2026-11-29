@@ -150,7 +150,6 @@ struct nvt_ts_data {
 	struct input_dev *input_dev;
 	struct delayed_work nvt_fwu_work;
 	struct delayed_work nvt_lockdown_work;
-	struct work_struct switch_mode_work;
 	uint16_t addr;
 	int8_t phys[32];
 
@@ -216,6 +215,14 @@ struct nvt_ts_data {
 	bool dev_pm_suspend;
 	struct completion dev_pm_suspend_completion;
 	bool palm_sensor_switch;
+	unsigned long touchfeature_modes;
+	bool palm_sensor_configured;
+	bool touchfeature_ready;
+	bool touchfeature_fw_ready;
+	bool touchfeature_registered;
+	bool irq_wake_enabled;
+	bool removing;
+	bool power_supply_registered;
 	uint8_t debug_flag;
 	struct power_supply *battery_psy;
 	struct notifier_block power_supply_notifier;
@@ -305,6 +312,10 @@ void nvt_set_dbgfw_status(bool enable);
 bool nvt_get_dbgfw_status(void);
 void nvt_match_fw(void);
 int32_t nvt_set_pocket_palm_switch(uint8_t pocket_palm_switch);
+#if IS_ENABLED(CONFIG_TOUCHSCREEN_XIAOMI_TOUCHFEATURE)
+/* Caller holds ts->lock after a successful firmware download. */
+int nvt_touchfeature_restore_locked(void);
+#endif
 #if NVT_TOUCH_ESD_PROTECT
 extern void nvt_esd_check_enable(uint8_t enable);
 #endif /* #if NVT_TOUCH_ESD_PROTECT */

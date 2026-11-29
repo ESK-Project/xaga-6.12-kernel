@@ -9,7 +9,15 @@
 #define __MDDP_SM_H
 
 #include <linux/completion.h>
+#include <linux/of.h>
 #include <linux/workqueue.h>
+
+/* MT6895/MD6298 firmware uses the original MDDP v2 control ABI. */
+static inline bool mddp_is_legacy_md(void)
+{
+	return of_machine_is_compatible("mediatek,MT6895") ||
+		of_machine_is_compatible("mediatek,mt6895");
+}
 
 #include "mddp_export.h"
 #include "mddp_ipc.h"

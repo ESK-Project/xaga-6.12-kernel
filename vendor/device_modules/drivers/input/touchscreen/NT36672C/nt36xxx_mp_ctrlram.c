@@ -2253,13 +2253,18 @@ return:
 *******************************************************/
 void nvt_mp_proc_deinit(void)
 {
-	nvt_mp_buffer_deinit();
-
-	if (NVT_proc_selftest_entry != NULL) {
+	if (NVT_proc_aftersales_test_entry) {
+		remove_proc_entry("tp_selftest", NULL);
+		NVT_proc_aftersales_test_entry = NULL;
+	}
+	if (NVT_proc_selftest_entry) {
 		remove_proc_entry("nvt_selftest", NULL);
 		NVT_proc_selftest_entry = NULL;
-		NVT_LOG("Removed /proc/%s\n", "nvt_selftest");
 	}
+	/* An interrupted writer may have left its test work running. */
+	if (ts->selftest_wq)
+		flush_workqueue(ts->selftest_wq);
+	nvt_mp_buffer_deinit();
 }
 
 #ifndef NVT_SAVE_TESTDATA_IN_FILE
@@ -2291,49 +2296,49 @@ static int32_t test_buff_init(struct test_buf **tbuf)
 	buf = (struct test_buf *)kzalloc(sizeof(*buf), GFP_KERNEL);
 	if (!buf) {
 		NVT_ERR("alloc memory failed");
-		ret = PTR_ERR(buf);
+		ret = -ENOMEM;
 		goto alloc_fail;
 	}
 
 	buf->shorttest.buf = kzalloc(TEST_BUF_LEN, GFP_KERNEL);
 	if (!buf->shorttest.buf) {
 		NVT_ERR("alloc memory failed");
-		ret = PTR_ERR(buf->shorttest.buf);
+		ret = -ENOMEM;
 		goto alloc_fail;
 	}
 
 	buf->opentest.buf = kzalloc(TEST_BUF_LEN, GFP_KERNEL);
 	if (!buf->opentest.buf) {
 		NVT_ERR("alloc memory failed");
-		ret = PTR_ERR(buf->opentest.buf);
+		ret = -ENOMEM;
 		goto alloc_fail;
 	}
 
 	buf->fwmutualtest.buf = kzalloc(TEST_BUF_LEN, GFP_KERNEL);
 	if (!buf->fwmutualtest.buf) {
 		NVT_ERR("alloc memory failed");
-		ret = PTR_ERR(buf->fwmutualtest.buf);
+		ret = -ENOMEM;
 		goto alloc_fail;
 	}
 
 	buf->fwcctest.buf = kzalloc(TEST_BUF_LEN, GFP_KERNEL);
 	if (!buf->fwcctest.buf) {
 		NVT_ERR("alloc memory failed");
-		ret = PTR_ERR(buf->fwcctest.buf);
+		ret = -ENOMEM;
 		goto alloc_fail;
 	}
 
 	buf->noisetest_max.buf = kzalloc(TEST_BUF_LEN, GFP_KERNEL);
 	if (!buf->noisetest_max.buf) {
 		NVT_ERR("alloc memory failed");
-		ret = PTR_ERR(buf->noisetest_max.buf);
+		ret = -ENOMEM;
 		goto alloc_fail;
 	}
 
 	buf->noisetest_min.buf = kzalloc(TEST_BUF_LEN, GFP_KERNEL);
 	if (!buf->noisetest_min.buf) {
 		NVT_ERR("alloc memory failed");
-		ret = PTR_ERR(buf->noisetest_min.buf);
+		ret = -ENOMEM;
 		goto alloc_fail;
 	}
 
@@ -2500,6 +2505,7 @@ int32_t nvt_test_data_proc_init(struct spi_device *client)
 	if (!tbuf) {
 		NVT_ERR("test buff init failed");
 		remove_proc_entry("nvt_test_data", NULL);
+		NVT_proc_test_data_entry = NULL;
 		return ret;
 	}
 
@@ -2510,14 +2516,14 @@ int32_t nvt_test_data_proc_init(struct spi_device *client)
 
 void nvt_test_data_proc_deinit(void)
 {
-	test_buff_free(ts->testdata);
-	ts->testdata = NULL;
-
+	/* Drain readers before releasing the buffer referenced by seq_show. */
 	if (NVT_proc_test_data_entry != NULL) {
 		remove_proc_entry("nvt_test_data", NULL);
 		NVT_proc_test_data_entry = NULL;
 		NVT_LOG("Removed /proc/nvt_test_data");
 	}
+	test_buff_free(ts->testdata);
+	ts->testdata = NULL;
 }
 #endif /*ifndef NVT_SAVE_TESTDATA_IN_FILE*/
 #endif /* #if NVT_TOUCH_MP */

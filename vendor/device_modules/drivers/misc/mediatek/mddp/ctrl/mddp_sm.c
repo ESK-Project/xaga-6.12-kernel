@@ -94,7 +94,9 @@ void mddp_check_feature(void)
 			__func__, ap_info_k66.android_version,
 			ap_info_k66.wifi_feature, ap_info_k66.kernel_version);
 	md_msg->msg_id = IPC_MSG_ID_MDFPM_CHECK_FEATURE_REQ;
-	md_msg->data_len = sizeof(struct check_feature_req_k66);
+	/* The MD6298 CHECK_FEATURE request has no AP-info payload. */
+	md_msg->data_len = mddp_is_legacy_md() ? 0 :
+		sizeof(struct check_feature_req_k66);
 	app = mddp_get_app_inst(MDDP_APP_TYPE_WH);
 	app->abnormal_flags |= MDDP_ABNORMAL_CHECK_FEATURE_ABSENT;
 	memcpy(&md_msg->data, &ap_info_k66, md_msg->data_len);
@@ -104,6 +106,14 @@ void mddp_check_feature(void)
 static void mddp_handshake_done(void *buf, uint32_t buf_len)
 {
 	struct mddp_app_t *app;
+	struct check_feature_rsp *rsp = buf;
+
+	/* Reject short or inconsistent feature replies before consuming them. */
+	if (!buf || (buf_len != sizeof(uint32_t) &&
+	    (buf_len < sizeof(*rsp) ||
+	     (buf_len - sizeof(*rsp)) % sizeof(rsp->fs[0]) ||
+	     rsp->num != (buf_len - sizeof(*rsp)) / sizeof(rsp->fs[0]))))
+		return;
 
 	app = mddp_get_app_inst(MDDP_APP_TYPE_WH);
 	if (app->reset_cnt) {
@@ -119,10 +129,8 @@ static void mddp_handshake_done(void *buf, uint32_t buf_len)
 	if (buf_len == 4) {
 		app->feature = *(uint32_t *)buf;
 	} else {
-		struct check_feature_rsp *rsp;
 		int i;
 
-		rsp = (struct check_feature_rsp *)buf;
 		if (buf_len == (8 + (rsp->num * 8))) {
 			app->feature |= MDDP_FEATURE_NEW_INFO;
 			app->mddp_feat.major_version = rsp->major_version;

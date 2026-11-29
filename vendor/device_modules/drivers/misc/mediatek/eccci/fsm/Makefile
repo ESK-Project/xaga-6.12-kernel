@@ -15,6 +15,12 @@ ifeq ($(CONFIG_MTK_ECCCI_DRIVER), m)
 
 ccflags-y += -DCCCI_KMODULE_ENABLE
 
+# Separate SCP bridge, matching this directory's BUILD.bazel.
+ifneq ($(CONFIG_MTK_TINYSYS_SCP_SUPPORT),)
+obj-m += ccci_fsm_scp.o
+ccci_fsm_scp-y := ccci_fsm_scp_c.o
+endif
+
 #ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/eccci/inc
 ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/eccci/
 ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/eccci/port

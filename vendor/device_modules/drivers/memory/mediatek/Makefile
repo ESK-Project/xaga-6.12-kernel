@@ -18,6 +18,9 @@ mtk_dramc-objs := dramc.o dramc_bin.o
 obj-$(CONFIG_MTK_EMI) += emi.o
 emi-y := emi-cen.o emi-isu.o emi-dbg.o
 
+# CCCI needs the real memory-protection violation reporter.
+obj-$(CONFIG_MTK_EMI) += smpu.o
+
 obj-$(CONFIG_MTK_EMI) += emi-mpu.o
 emi-mpu-y := mtk-emi-mpu.o
 

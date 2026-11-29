@@ -13,6 +13,10 @@
 #include <linux/io.h>
 #include <linux/mutex.h>
 
+#if IS_ENABLED(CONFIG_MTK_AUDIO_CM4_SUPPORT)
+#include <scp_ipi.h>
+#endif
+
 #include "audio_log.h"
 #include "audio_assert.h"
 
@@ -34,10 +38,14 @@ int audio_task_register_callback(
 	const uint8_t task_scene,
 	recv_message_t  recv_message)
 {
-	struct audio_task_t *task = &g_audio_task_array[task_scene];
+	struct audio_task_t *task;
 
-	/* create hanlder when registering */
-	task->ipi_queue_handler = create_ipi_queue_handler(task_scene);
+	if (task_scene >= TASK_SCENE_SIZE)
+		return -EINVAL;
+	task = &g_audio_task_array[task_scene];
+	/* A NULL callback only unregisters; it must not create a queue. */
+	if (recv_message)
+		task->ipi_queue_handler = create_ipi_queue_handler(task_scene);
 
 	audio_reg_recv_message(task_scene, recv_message);
 

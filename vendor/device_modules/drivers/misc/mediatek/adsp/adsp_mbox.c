@@ -7,10 +7,18 @@
 #include <linux/interrupt.h>
 #include <linux/sched/clock.h>
 #include "adsp_core.h"
-#include "adsp_platform_interface.h"
+#include "adsp_platform.h"
 #include "adsp_mbox.h"
 
-#include "adsp_platform_driver.h"
+/* Native HIFI3 mailbox: four header words and 240 payload bytes. */
+static_assert(sizeof(struct mtk_ipi_msg_hd) == 16);
+static_assert(offsetof(struct mtk_ipi_msg_hd, id) == 0);
+static_assert(offsetof(struct mtk_ipi_msg_hd, len) == 4);
+static_assert(offsetof(struct mtk_ipi_msg_hd, options) == 8);
+static_assert(offsetof(struct mtk_ipi_msg_hd, reserved) == 12);
+static_assert(ADSP_MBOX_SLOT_COUNT * sizeof(u32) == SHARE_BUF_SIZE);
+
+static bool mbox_active;
 
 static int (*ipi_queue_recv_msg_hanlder)(
 	uint32_t core_id, /* enum adsp_core_id */
@@ -39,38 +47,32 @@ struct mtk_mbox_info adsp_mbox_table[ADSP_IPI_CH_CNT] = {
 struct mtk_mbox_pin_send adsp_mbox_pin_send[ADSP_TOTAL_SEND_PIN] = {
 	{
 		.mbox = ADSP_MBOX0_CH_ID,
-		.offset = 0,
-		.msg_size = 64,
-		.pin_index = 0,
-	},
-	{
-		.mbox = ADSP_MBOX1_CH_ID,
-		.offset = 60,
-		.msg_size = 4,  /* only for header */
+		.offset = ADSP_MBOX_SEND_SLOT_OFFSET,
+		.msg_size = ADSP_MBOX_SLOT_COUNT,
 		.pin_index = 0,
 	},
 	{
 		.mbox = ADSP_MBOX2_CH_ID,
-		.offset = 0,
-		.msg_size = 64,
+		.offset = ADSP_MBOX_SEND_SLOT_OFFSET,
+		.msg_size = ADSP_MBOX_SLOT_COUNT,
 		.pin_index = 0,
-	},
+	}
 };
 
 struct mtk_mbox_pin_recv adsp_mbox_pin_recv[ADSP_TOTAL_RECV_PIN] = {
 	{
 		.mbox = ADSP_MBOX1_CH_ID,
-		.offset = 0,
+		.offset = ADSP_MBOX_RECV_SLOT_OFFSET,
 		.cb_ctx_opt = MBOX_CB_IN_PROCESS,
-		.msg_size = 60,
+		.msg_size = ADSP_MBOX_SLOT_COUNT,
 		.pin_index = 0,
 		.mbox_pin_cb = adsp_mbox_pin_cb,
 	},
 	{
 		.mbox = ADSP_MBOX3_CH_ID,
-		.offset = 0,
+		.offset = ADSP_MBOX_RECV_SLOT_OFFSET,
 		.cb_ctx_opt = MBOX_CB_IN_PROCESS,
-		.msg_size = 60,
+		.msg_size = ADSP_MBOX_SLOT_COUNT,
 		.pin_index = 0,
 		.mbox_pin_cb = adsp_mbox_pin_cb,
 	}
@@ -116,20 +118,6 @@ void adsp_mbox_dump(void)
 	mtk_mbox_dump_recv_pin(&adsp_mboxdev, &adsp_mbox_pin_recv[1]);
 }
 
-static int mbox_pin_send_num_to_core(u32 mbox)
-{
-	struct mtk_mbox_pin_send *mbox_pin = NULL;
-	u32 cid;
-
-	for (cid = 0; cid < ADSP_CORE_TOTAL; cid++) {
-		mbox_pin = adsp_cores[cid]->send_mbox;
-		if (mbox_pin->mbox == mbox)
-			return adsp_cores[cid]->id;
-	}
-
-	return -1;
-}
-
 int adsp_mbox_send(struct mtk_mbox_pin_send *pin_send, void *msg,
 		unsigned int wait)
 {
@@ -137,25 +125,11 @@ int adsp_mbox_send(struct mtk_mbox_pin_send *pin_send, void *msg,
 	struct mtk_mbox_device *mbdev = &adsp_mboxdev;
 	ktime_t start_time;
 	s64 time_ipc_us;
-	int cid;
 
 	if (mutex_trylock(&pin_send->mutex_send) == 0) {
 		pr_info("%s, mbox %d mutex_trylock busy",
 			__func__, pin_send->mbox);
 		return MBOX_PIN_BUSY;
-	}
-
-	/* wakeup & lock ADSP before AP access ADSP REG/SRAM */
-	cid = mbox_pin_send_num_to_core(pin_send->mbox);
-	if (cid < 0 || cid >= ADSP_CORE_TOTAL) {
-		result = MBOX_CONFIG_ERR;
-		goto EXIT_MUTEX;
-	}
-
-	result = adsp_pre_wake_lock((u32)cid);
-	if (result != 0 && result != -ENOLCK) {
-		result = MBOX_PIN_BUSY;
-		goto EXIT;
 	}
 
 	if (mtk_mbox_check_send_irq(mbdev, pin_send->mbox,
@@ -166,7 +140,6 @@ int adsp_mbox_send(struct mtk_mbox_pin_send *pin_send, void *msg,
 
 	result = mtk_mbox_write_hd(mbdev, pin_send->mbox,
 				pin_send->offset, msg);
-
 
 	if (result != MBOX_DONE) {
 		pr_err("%s() error mbox%d write, result %d\n",
@@ -189,81 +162,33 @@ int adsp_mbox_send(struct mtk_mbox_pin_send *pin_send, void *msg,
 		start_time = ktime_get();
 		while (mtk_mbox_check_send_irq(mbdev, pin_send->mbox,
 						pin_send->pin_index)) {
-			/* if ipi_queue hasn't initiated, wait infinitely,
-			   else the wait timeout is 1ms */
 			time_ipc_us = ktime_us_delta(ktime_get(), start_time);
-			if (time_ipc_us > 1000 && ipi_queue_recv_msg_hanlder) {/* 1 ms */
+			if (time_ipc_us > 1000) {/* 1 ms */
 				pr_warn("%s, time_ipc_us > 1000", __func__);
 				break;
 			}
 		}
 	}
 EXIT:
-	adsp_pre_wake_unlock((u32)cid);
-EXIT_MUTEX:
 	mutex_unlock(&pin_send->mutex_send);
-	return result;
-}
-
-int adsp_mbox_send_irq(struct mtk_mbox_pin_send *pin_send, unsigned int wait)
-{
-	int result = MBOX_DONE;
-	struct mtk_mbox_device *mbdev = &adsp_mboxdev;
-	ktime_t start_time;
-	s64 time_ipc_us;
-	unsigned long flags = 0;
-	int msg[4] = {0};
-	int cid;
-
-	cid = mbox_pin_send_num_to_core(pin_send->mbox);
-	result = adsp_pre_wake_lock((u32)cid);
-	if (result != 0 && result != -ENOLCK) {
-		result = MBOX_PIN_BUSY;
-		goto EXIT_WAKELOCK;
-	}
-
-	spin_lock_irqsave(&pin_send->pin_lock, flags);
-
-	if (mtk_mbox_check_send_irq(mbdev, pin_send->mbox, pin_send->pin_index)) {
-		result = MBOX_PIN_BUSY;
-		goto EXIT;
-	}
-	result = mtk_mbox_write(mbdev, pin_send->mbox, pin_send->offset, msg, pin_send->msg_size * MBOX_SLOT_SIZE);
-	if (result != MBOX_DONE)
-		goto EXIT;
-
-	result = mtk_mbox_trigger_irq(mbdev, pin_send->mbox, 0x1 << pin_send->pin_index);
-	if (result != MBOX_DONE)
-		goto EXIT;
-
-	if (wait) {
-		start_time = ktime_get();
-		while (mtk_mbox_check_send_irq(mbdev, pin_send->mbox, pin_send->pin_index)) {
-			time_ipc_us = ktime_us_delta(ktime_get(), start_time);
-			if (time_ipc_us > 1000) {/* 1 ms */
-				pr_debug("%s, time_ipc_us > 1000 (%lld us)", __func__, time_ipc_us);
-				break;
-			}
-		}
-	}
-EXIT:
-	spin_unlock_irqrestore(&pin_send->pin_lock, flags);
-EXIT_WAKELOCK:
-	adsp_pre_wake_unlock((u32)cid);
 	return result;
 }
 
 static int adsp_mbox_pin_cb(unsigned int id, void *prdata, void *buf,
 			    unsigned int len)
 {
-	u32 core_id = *(u32 *)prdata;
+	u32 core_id;
 	int ret = -1;
+
+	if (!prdata || !buf || len > SHARE_BUF_SIZE - sizeof(struct mtk_ipi_msg_hd))
+		return ADSP_IPI_ERROR;
+	core_id = *(u32 *)prdata;
 
 	if (core_id >= get_adsp_core_total()) {
 		pr_notice("%s() invalid core_id %u\n", __func__, core_id);
 		return ADSP_IPI_ERROR;
 	}
-	adsp_clear_spm(core_id);
+	adsp_mt_clr_spm(core_id);
 
 	if (id >= ADSP_NR_IPI) {
 		pr_notice("%s() invalid ipi_id %d\n", __func__, id);
@@ -277,10 +202,7 @@ static int adsp_mbox_pin_cb(unsigned int id, void *prdata, void *buf,
 
 	if (id == ADSP_IPI_ADSP_A_READY ||
 	    id == ADSP_IPI_DVFS_SUSPEND ||
-	    id == ADSP_IPI_LOGGER_INIT ||
-	    id == ADSP_IPI_DPSW_ACK_TIMEOUT ||
-	    id == ADSP_IPI_DPSW_SWICH_800M ||
-	    id == ADSP_IPI_DPSW_SWICH_400M)
+	    id == ADSP_IPI_LOGGER_INIT)
 		adsp_ipi_descs[id].handler(id, buf, len);
 	else {
 		if (ipi_queue_recv_msg_hanlder != NULL) {
@@ -318,34 +240,55 @@ static void adsp_ipi_cb(struct mtk_mbox_pin_recv *pin, void *priv)
 
 int adsp_mbox_probe(struct platform_device *pdev)
 {
-	int ret, size;
-	int idx = 0;
+	int ret, size, idx;
 	struct mtk_mbox_device *mbdev = &adsp_mboxdev;
+
+	for (idx = 0; idx < mbdev->send_count; idx++)
+		mutex_init(&mbdev->pin_send_table[idx].mutex_send);
+
+	/* Publish all receive buffers before mtk_mbox_probe enables IRQs. */
+	for (idx = 0; idx < mbdev->recv_count; idx++) {
+		size = mbdev->pin_recv_table[idx].msg_size * MBOX_SLOT_SIZE;
+		mbdev->pin_recv_table[idx].pin_buf = devm_kzalloc(&pdev->dev, size, GFP_KERNEL);
+		if (!mbdev->pin_recv_table[idx].pin_buf)
+			return -ENOMEM;
+	}
 
 	for (idx = 0; idx < ADSP_IPI_CH_CNT; idx++) {
 		ret = mtk_mbox_probe(pdev, mbdev, idx);
 		if (ret)
-			break;
-
+			goto UNWIND_WAKE;
 		ret = enable_irq_wake(mbdev->info_table[idx].irq_num);
-		if (ret < 0)
-			break;
+		if (ret)
+			goto UNWIND_WAKE;
 	}
+	mbox_active = true;
+	return 0;
 
-	for (idx = 0; idx < mbdev->send_count; idx++) {
-		mutex_init(&mbdev->pin_send_table[idx].mutex_send);
-		spin_lock_init(&mbdev->pin_send_table[idx].pin_lock);
-	}
-
-	for (idx = 0; idx < mbdev->recv_count; idx++) {
-		size = mbdev->pin_recv_table[idx].msg_size * MBOX_SLOT_SIZE;
-		mbdev->pin_recv_table[idx].pin_buf = vmalloc(size);
-		if (!mbdev->pin_recv_table[idx].pin_buf)
-			return -ENOMEM;
-	}
+UNWIND_WAKE:
+	while (--idx >= 0)
+		disable_irq_wake(mbdev->info_table[idx].irq_num);
 	return ret;
 }
+
 EXPORT_SYMBOL(adsp_mbox_probe);
+
+void adsp_mbox_stop(void)
+{
+	int i;
+
+	if (!mbox_active)
+		return;
+	for (i = 0; i < ADSP_IPI_CH_CNT; i++) {
+		disable_irq(adsp_mbox_table[i].irq_num);
+		disable_irq_wake(adsp_mbox_table[i].irq_num);
+		adsp_mbox_table[i].enable = false;
+	}
+	for (i = 0; i < ADSP_TOTAL_RECV_PIN; i++)
+		adsp_mbox_pin_recv[i].prdata = NULL;
+	mbox_active = false;
+}
+
 
 struct mtk_mbox_pin_send *get_adsp_mbox_pin_send(int index)
 {
@@ -353,7 +296,7 @@ struct mtk_mbox_pin_send *get_adsp_mbox_pin_send(int index)
 	struct mtk_mbox_info *mbox;
 	struct mtk_mbox_pin_send *pin_send;
 
-	if (index >= ADSP_IPI_CH_CNT)
+	if ((unsigned int)index >= ADSP_IPI_CH_CNT)
 		return ERR_PTR(-EINVAL);
 
 	mbox = adsp_mboxdev.info_table + index;
@@ -380,7 +323,7 @@ struct mtk_mbox_pin_recv *get_adsp_mbox_pin_recv(int index)
 	struct mtk_mbox_info *mbox;
 	struct mtk_mbox_pin_recv *pin_recv;
 
-	if (index >= ADSP_IPI_CH_CNT)
+	if ((unsigned int)index >= ADSP_IPI_CH_CNT)
 		return ERR_PTR(-EINVAL);
 
 	mbox = adsp_mboxdev.info_table + index;
@@ -401,35 +344,12 @@ struct mtk_mbox_pin_recv *get_adsp_mbox_pin_recv(int index)
 }
 EXPORT_SYMBOL(get_adsp_mbox_pin_recv);
 
-int adsp_mbox_check_and_clear_recv_irq(struct mtk_mbox_pin_recv *pin_recv, bool need_ipi_cb)
-{
-	int result = MBOX_DONE;
-	struct mtk_mbox_device *mbdev = &adsp_mboxdev;
-
-	if (!pin_recv) {
-		pr_info("%s(), pin_recv is NULL", __func__);
-		return MBOX_PARA_ERR;
-	}
-
-	/* check the mbox irq, if triggered, read the message */
-	result = mtk_mbox_polling(mbdev, pin_recv->mbox, pin_recv->pin_buf, pin_recv);
-	if (result == MBOX_DONE) {
-		pr_info("%s(), pending mbox %d irq was resolved", __func__, pin_recv->mbox);
-		if (need_ipi_cb && mbdev->ipi_cb) {
-			mbdev->ipi_cb(pin_recv, mbdev->ipi_priv);
-			pin_recv->recv_record.notify_count++;
-		}
-	}
-
-	return result;
-}
-
 enum adsp_ipi_status adsp_ipi_registration(
 	enum adsp_ipi_id id,
 	void (*ipi_handler)(int id, void *data, unsigned int len),
 	const char *name)
 {
-	if (id < ADSP_NR_IPI) {
+	if (id < ADSP_NR_IPI && id >= 0) {
 		adsp_ipi_descs[id].name = name;
 
 		if (ipi_handler == NULL)
@@ -448,7 +368,7 @@ EXPORT_SYMBOL_GPL(adsp_ipi_registration);
  */
 enum adsp_ipi_status adsp_ipi_unregistration(enum adsp_ipi_id id)
 {
-	if (id < ADSP_NR_IPI) {
+	if (id < ADSP_NR_IPI && id >= 0) {
 		adsp_ipi_descs[id].name = "";
 		adsp_ipi_descs[id].handler = NULL;
 		return ADSP_IPI_DONE;

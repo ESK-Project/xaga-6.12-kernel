@@ -41,6 +41,25 @@ subdir-ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/eccci/inc/
 ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/ccmni/
 
 
+# Keep the vendor HAL module name while using the current split source layout.
+# ccci_core.c has no separate initcall with CCCI_KMODULE_ENABLE; the modem
+# platform driver owns initialization of this composite module.
+obj-$(CCCI_OBJ) += ccci_md_all.o
+ccci_md_all-y := ccci_core.o ccci_bm.o ccci_modem.o hif/ccci_hif.o udc/udc.o \
+	port/port_cfg.o port/port_char.o port/port_ctlmsg.o port/port_udc.o \
+	port/port_ipc.o port/port_poller.o port/port_proxy.o \
+	port/port_rpc.o port/port_smem.o port/port_sysmsg.o port/ccci_swtp.o \
+	port/port_kernel_interface.o port/ccci_mbrain.o \
+	fsm/ccci_fsm.o fsm/ccci_fsm_ioctl.o fsm/ccci_fsm_monitor.o \
+	fsm/ccci_fsm_poller.o fsm/ccci_fsm_ee.o fsm/ccci_fsm_sys.o \
+	fsm/mdee_dumper_v1.o fsm/mdee_dumper_v2.o fsm/mdee_dumper_v3.o \
+	fsm/mdee_dumper_v5.o fsm/mdee_dumper_v6.o \
+	fsm/modem_sys1.o fsm/md_sys1_platform.o fsm/ap_md_mem.o \
+	fsm/ap_md_reg_dump.o fsm/ap_md_reg_dump_gen93.o \
+	fsm/ap_md_reg_dump_gen95.o fsm/ap_md_reg_dump_gen97.o
+
+obj-$(CCCI_OBJ) += ccci_auxadc.o
+
 # port start
 ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/eccci/port/
 ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/eccci/udc
@@ -61,7 +80,8 @@ ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/clk/mediatek
 MASP_CORE_DRIVER_DIR := $(DEVICE_MODULES_PATH)/drivers/misc/mediatek/drivers/masp
 
 subdir-ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/eccci/fsm
-obj-$(CCCI_OBJ)	+= fsm/
+# Core FSM objects stay in ccci_md_all; SCP has its own platform driver.
+obj-$(CCCI_OBJ) += fsm/
 
 # ccci_ccif.ko, ccci_dpmaif.ko, ccci_cldma.ko
 subdir-ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/eccci/hif

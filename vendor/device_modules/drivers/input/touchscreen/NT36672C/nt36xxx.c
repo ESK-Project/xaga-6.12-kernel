@@ -1114,12 +1114,21 @@ static int32_t nvt_parse_dt(struct device *dev)
 	else
 		ts->touch_tap_stability_def = temp_val;
 
-	if (of_find_property(np, "novatek,touch-expert-array", &temp_val)) {
-		ret = of_property_read_u32_array(np, "novatek,touch-expert-array",
-				ts->touch_expert_array, temp_val / sizeof(u32));
-		if (ret < 0)
-			return ret;
-	}
+	if (ts->touch_follow_performance_def < 1 || ts->touch_follow_performance_def > 5 ||
+	    ts->touch_tap_sensitivity_def < 1 || ts->touch_tap_sensitivity_def > 5 ||
+	    ts->touch_aim_sensitivity_def < 1 || ts->touch_aim_sensitivity_def > 5 ||
+	    ts->touch_tap_stability_def < 1 || ts->touch_tap_stability_def > 5)
+		return -EINVAL;
+	ret = of_property_count_u32_elems(np, "novatek,touch-expert-array");
+	if (ret != ARRAY_SIZE(ts->touch_expert_array))
+		return -EINVAL;
+	ret = of_property_read_u32_array(np, "novatek,touch-expert-array",
+				ts->touch_expert_array, ARRAY_SIZE(ts->touch_expert_array));
+	if (ret < 0)
+		return ret;
+	for (temp_val = 0; temp_val < ARRAY_SIZE(ts->touch_expert_array); temp_val++)
+		if (ts->touch_expert_array[temp_val] < 1 || ts->touch_expert_array[temp_val] > 5)
+			return -EINVAL;
 #endif
 
 	ts->config_array = devm_kzalloc(dev, ts->config_array_size * sizeof(struct nvt_config_info), GFP_KERNEL);
@@ -1834,18 +1843,6 @@ err_pinctrl_get:
 	return retval;
 }
 
-static void nvt_switch_mode_work(struct work_struct *work)
-{
-	NVT_LOG("%s double click wakeup", ts->db_wakeup ? "ENABLE" : "DISABLE");
-	if (ts->ic_state <= NVT_IC_SUSPEND_OUT && ts->ic_state != NVT_IC_INIT ) {
-		ts->gesture_command_delayed = ts->db_wakeup;
-		NVT_ERR("Panel off, don't set dbclick gesture flag util panel on");
-		ts->db_wakeup = 0;
-	} else  if (ts->ic_state >= NVT_IC_RESUME_IN){
-		tp_enable_doubleclick(!!ts->db_wakeup);
-	}
-}
-
 static void nvt_short_test_work(struct work_struct *work)
 {
 	ts->result_type = nvt_short_test();
@@ -1864,7 +1861,7 @@ static void nvt_open_test_work(struct work_struct *work)
 
 static struct xiaomi_touch_interface xiaomi_touch_interfaces;
 
-int32_t nvt_check_palm(uint8_t input_id, uint8_t *data)
+static int32_t nvt_check_palm(uint8_t input_id, uint8_t *data)
 {
 	int32_t ret = 0;
 	uint8_t func_type = data[2];
@@ -1892,335 +1889,214 @@ int32_t nvt_check_palm(uint8_t input_id, uint8_t *data)
 static int nvt_palm_sensor_write(int value)
 {
 	int ret = 0;
-	NVT_LOG("enter %d %d\n", value, ts->palm_sensor_switch);
-	ts->palm_sensor_switch = value;
 
-	if (ts->dev_pm_suspend) {
-		NVT_LOG("tp has dev_pm_suspend status\n");
-		return 0;
+	if (value != 0 && value != 1)
+		return -EINVAL;
+	mutex_lock(&ts->lock);
+	if (ts->removing) {
+		ret = -ENODEV;
+		goto out;
 	}
-
-	if (bTouchIsAwake) {
-		mutex_lock(&ts->lock);
-#if NVT_TOUCH_ESD_PROTECT
-		nvt_esd_check_enable(false);
-#endif /* #if NVT_TOUCH_ESD_PROTECT */
+	if (bTouchIsAwake && !ts->dev_pm_suspend && ts->touchfeature_fw_ready)
 		ret = nvt_set_pocket_palm_switch(value);
-		mutex_unlock(&ts->lock);
+	if (ret >= 0) {
+		ts->palm_sensor_switch = value;
+		ts->palm_sensor_configured = true;
 	}
+out:
+	mutex_unlock(&ts->lock);
 	return ret;
 }
 
 
-static struct xiaomi_touch_interface xiaomi_touch_interfaces;
+/* All mode state is protected by ts->lock, including suspend/resume replay. */
+static bool nvt_mode_supported(int mode)
+{
+	switch (mode) {
+	case Touch_Game_Mode:
+	case Touch_Active_MODE:
+	case Touch_UP_THRESHOLD:
+	case Touch_Tolerance:
+	case Touch_Aim_Sensitivity:
+	case Touch_Tap_Stability:
+	case Touch_Expert_Mode:
+	case Touch_Edge_Filter:
+	case Touch_Panel_Orientation:
+	case Touch_Resist_RF:
+	case Touch_Doubletap_Mode:
+		return true;
+	default:
+		return false;
+	}
+}
+
+static void nvt_mode_init(int mode, int min, int max, int def)
+{
+	int *v = xiaomi_touch_interfaces.touch_mode[mode];
+
+	v[GET_MIN_VALUE] = min;
+	v[GET_MAX_VALUE] = max;
+	v[GET_DEF_VALUE] = def;
+	v[SET_CUR_VALUE] = def;
+	v[GET_CUR_VALUE] = def;
+}
+
 static void nvt_init_touchmode_data(void)
 {
-	int i;
-
-	NVT_LOG("%s,ENTER\n", __func__);
-	/* Touch Game Mode Switch */
-	xiaomi_touch_interfaces.touch_mode[Touch_Game_Mode][GET_MAX_VALUE] = 1;
-	xiaomi_touch_interfaces.touch_mode[Touch_Game_Mode][GET_MIN_VALUE] = 0;
-	xiaomi_touch_interfaces.touch_mode[Touch_Game_Mode][GET_DEF_VALUE] = 0;
-	xiaomi_touch_interfaces.touch_mode[Touch_Game_Mode][SET_CUR_VALUE] = 0;
-	xiaomi_touch_interfaces.touch_mode[Touch_Game_Mode][GET_CUR_VALUE] = 0;
-
-	/* Acitve Mode */
-	xiaomi_touch_interfaces.touch_mode[Touch_Active_MODE][GET_MAX_VALUE] = 1;
-	xiaomi_touch_interfaces.touch_mode[Touch_Active_MODE][GET_MIN_VALUE] = 0;
-	xiaomi_touch_interfaces.touch_mode[Touch_Active_MODE][GET_DEF_VALUE] = 0;
-	xiaomi_touch_interfaces.touch_mode[Touch_Active_MODE][SET_CUR_VALUE] = 0;
-	xiaomi_touch_interfaces.touch_mode[Touch_Active_MODE][GET_CUR_VALUE] = 0;
-
-#ifdef SUPPORT_GAME_VERSION2
-	/* Tap sensitivity */
-	xiaomi_touch_interfaces.touch_mode[Touch_UP_THRESHOLD][GET_MAX_VALUE] = 5;
-	xiaomi_touch_interfaces.touch_mode[Touch_UP_THRESHOLD][GET_MIN_VALUE] = 1;
-	xiaomi_touch_interfaces.touch_mode[Touch_UP_THRESHOLD][GET_DEF_VALUE] = ts->touch_tap_sensitivity_def;
-	xiaomi_touch_interfaces.touch_mode[Touch_UP_THRESHOLD][SET_CUR_VALUE] = ts->touch_tap_sensitivity_def;
-	xiaomi_touch_interfaces.touch_mode[Touch_UP_THRESHOLD][GET_CUR_VALUE] = ts->touch_tap_sensitivity_def;
-
-	/* following performance */
-	xiaomi_touch_interfaces.touch_mode[Touch_Tolerance][GET_MAX_VALUE] = 5;
-	xiaomi_touch_interfaces.touch_mode[Touch_Tolerance][GET_MIN_VALUE] = 1;
-	xiaomi_touch_interfaces.touch_mode[Touch_Tolerance][GET_DEF_VALUE] = ts->touch_follow_performance_def;
-	xiaomi_touch_interfaces.touch_mode[Touch_Tolerance][SET_CUR_VALUE] = ts->touch_follow_performance_def;
-	xiaomi_touch_interfaces.touch_mode[Touch_Tolerance][GET_CUR_VALUE] = ts->touch_follow_performance_def;
-
-	/* Aim sensitivity */
-	xiaomi_touch_interfaces.touch_mode[Touch_Aim_Sensitivity][GET_DEF_VALUE] = ts->touch_aim_sensitivity_def;
-	xiaomi_touch_interfaces.touch_mode[Touch_Aim_Sensitivity][GET_CUR_VALUE] = ts->touch_aim_sensitivity_def;
-	xiaomi_touch_interfaces.touch_mode[Touch_Aim_Sensitivity][SET_CUR_VALUE] = ts->touch_aim_sensitivity_def;
-	xiaomi_touch_interfaces.touch_mode[Touch_Aim_Sensitivity][GET_MAX_VALUE] = 5;
-	xiaomi_touch_interfaces.touch_mode[Touch_Aim_Sensitivity][GET_MIN_VALUE] = 1;
-
-	/* Tap stability */
-	xiaomi_touch_interfaces.touch_mode[Touch_Tap_Stability][GET_DEF_VALUE] = ts->touch_tap_stability_def;
-	xiaomi_touch_interfaces.touch_mode[Touch_Tap_Stability][GET_CUR_VALUE] = ts->touch_tap_stability_def;
-	xiaomi_touch_interfaces.touch_mode[Touch_Tap_Stability][SET_CUR_VALUE] = ts->touch_tap_stability_def;
-	xiaomi_touch_interfaces.touch_mode[Touch_Tap_Stability][GET_MAX_VALUE] = 5;
-	xiaomi_touch_interfaces.touch_mode[Touch_Tap_Stability][GET_MIN_VALUE] = 1;
-
-	/* Expert Mode */
-	xiaomi_touch_interfaces.touch_mode[Touch_Expert_Mode][GET_DEF_VALUE] = 0;
-	xiaomi_touch_interfaces.touch_mode[Touch_Expert_Mode][GET_CUR_VALUE] = 0;
-	xiaomi_touch_interfaces.touch_mode[Touch_Expert_Mode][SET_CUR_VALUE] = 0;
-	xiaomi_touch_interfaces.touch_mode[Touch_Expert_Mode][GET_MAX_VALUE] = 3;
-	xiaomi_touch_interfaces.touch_mode[Touch_Expert_Mode][GET_MIN_VALUE] = 1;
-#else
-	/* Tap sensitivity */
-	xiaomi_touch_interfaces.touch_mode[Touch_UP_THRESHOLD][GET_MAX_VALUE] = 2;
-	xiaomi_touch_interfaces.touch_mode[Touch_UP_THRESHOLD][GET_MIN_VALUE] = 0;
-	xiaomi_touch_interfaces.touch_mode[Touch_UP_THRESHOLD][GET_DEF_VALUE] = 0;
-	xiaomi_touch_interfaces.touch_mode[Touch_UP_THRESHOLD][SET_CUR_VALUE] = 0;
-	xiaomi_touch_interfaces.touch_mode[Touch_UP_THRESHOLD][GET_CUR_VALUE] = 0;
-
-	/* following performance */
-	xiaomi_touch_interfaces.touch_mode[Touch_Tolerance][GET_MAX_VALUE] = 2;
-	xiaomi_touch_interfaces.touch_mode[Touch_Tolerance][GET_MIN_VALUE] = 0;
-	xiaomi_touch_interfaces.touch_mode[Touch_Tolerance][GET_DEF_VALUE] = 0;
-	xiaomi_touch_interfaces.touch_mode[Touch_Tolerance][SET_CUR_VALUE] = 0;
-	xiaomi_touch_interfaces.touch_mode[Touch_Tolerance][GET_CUR_VALUE] = 0;
-#endif
-
-	/* Panel orientation */
-	xiaomi_touch_interfaces.touch_mode[Touch_Panel_Orientation][GET_MAX_VALUE] = 3;
-	xiaomi_touch_interfaces.touch_mode[Touch_Panel_Orientation][GET_MIN_VALUE] = 0;
-	xiaomi_touch_interfaces.touch_mode[Touch_Panel_Orientation][GET_DEF_VALUE] = 0;
-	xiaomi_touch_interfaces.touch_mode[Touch_Panel_Orientation][SET_CUR_VALUE] = 0;
-	xiaomi_touch_interfaces.touch_mode[Touch_Panel_Orientation][GET_CUR_VALUE] = 0;
-
-	/* Edge filter area */
-	xiaomi_touch_interfaces.touch_mode[Touch_Edge_Filter][GET_MAX_VALUE] = 3;
-	xiaomi_touch_interfaces.touch_mode[Touch_Edge_Filter][GET_MIN_VALUE] = 0;
-	xiaomi_touch_interfaces.touch_mode[Touch_Edge_Filter][GET_DEF_VALUE] = 2;
-	xiaomi_touch_interfaces.touch_mode[Touch_Edge_Filter][SET_CUR_VALUE] = 0;
-	xiaomi_touch_interfaces.touch_mode[Touch_Edge_Filter][GET_CUR_VALUE] = 0;
-
-	/* Resist RF interference */
-	xiaomi_touch_interfaces.touch_mode[Touch_Resist_RF][GET_MAX_VALUE] = 1;
-	xiaomi_touch_interfaces.touch_mode[Touch_Resist_RF][GET_MIN_VALUE] = 0;
-	xiaomi_touch_interfaces.touch_mode[Touch_Resist_RF][GET_DEF_VALUE] = 0;
-	xiaomi_touch_interfaces.touch_mode[Touch_Resist_RF][SET_CUR_VALUE] = 0;
-	xiaomi_touch_interfaces.touch_mode[Touch_Resist_RF][GET_CUR_VALUE] = 0;
-
-	for (i = 0; i < Touch_Mode_NUM; i++) {
-		NVT_LOG("mode:%d, set cur:%d, get cur:%d, def:%d min:%d max:%d\n",
-			i,
-			xiaomi_touch_interfaces.touch_mode[i][SET_CUR_VALUE],
-			xiaomi_touch_interfaces.touch_mode[i][GET_CUR_VALUE],
-			xiaomi_touch_interfaces.touch_mode[i][GET_DEF_VALUE],
-			xiaomi_touch_interfaces.touch_mode[i][GET_MIN_VALUE],
-			xiaomi_touch_interfaces.touch_mode[i][GET_MAX_VALUE]);
-	}
-
-	return;
+	nvt_mode_init(Touch_Game_Mode, 0, 1, 0);
+	nvt_mode_init(Touch_Active_MODE, 0, 1, 0);
+	nvt_mode_init(Touch_UP_THRESHOLD, 1, 5, ts->touch_tap_sensitivity_def);
+	nvt_mode_init(Touch_Tolerance, 1, 5, ts->touch_follow_performance_def);
+	nvt_mode_init(Touch_Aim_Sensitivity, 1, 5, ts->touch_aim_sensitivity_def);
+	nvt_mode_init(Touch_Tap_Stability, 1, 5, ts->touch_tap_stability_def);
+	/* Zero means the individual settings rather than an expert preset. */
+	nvt_mode_init(Touch_Expert_Mode, 0, EXPERT_ARRAY_SIZE, 0);
+	nvt_mode_init(Touch_Edge_Filter, 0, 3, 2);
+	nvt_mode_init(Touch_Panel_Orientation, 0, 3, 0);
+	nvt_mode_init(Touch_Resist_RF, 0, 1, 0);
+	nvt_mode_init(Touch_Doubletap_Mode, 0, 1, 0);
+	ts->touchfeature_ready = true;
 }
 
-static int nvt_touchfeature_cmd_xsfer(uint8_t *touchfeature)
+static int nvt_feature_command_locked(u8 command, u8 value, bool has_value)
 {
+	u8 buf[] = { EVENT_MAP_HOST_CMD, command, value };
 	int ret;
-	uint8_t buf[8] = {0};
 
-	NVT_LOG("++\n");
-	NVT_LOG("cmd xsfer:%02x, %02x", touchfeature[0], touchfeature[1]);
-	/* ---set xdata index to EVENT BUF ADDR--- */
+	lockdep_assert_held(&ts->lock);
 	ret = nvt_set_page(ts->mmap->EVENT_BUF_ADDR | EVENT_MAP_HOST_CMD);
-	if (ret < 0) {
-		NVT_ERR("Set event buffer index fail!\n");
-		goto nvt_touchfeature_cmd_xsfer_out;
-	}
-
-	buf[0] = EVENT_MAP_HOST_CMD;
-	buf[1] = touchfeature[0];
-	buf[2] = touchfeature[1];
-
-	ret = CTP_SPI_WRITE(ts->client, buf, 3);
-	if (ret < 0) {
-		NVT_ERR("Write sensitivity switch command fail!\n");
-		goto nvt_touchfeature_cmd_xsfer_out;
-	}
-
-nvt_touchfeature_cmd_xsfer_out:
-	NVT_LOG("--\n");
-	return ret;
-
-}
-
-static int nvt_touchfeature_set(uint8_t *touchfeature)
-{
-	int ret;
-	if (mutex_lock_interruptible(&ts->lock)) {
-		return -ERESTARTSYS;
-	}
-
-#if NVT_TOUCH_ESD_PROTECT
-	nvt_esd_check_enable(false);
-#endif /* #if NVT_TOUCH_ESD_PROTECT */
-
-	ret = nvt_touchfeature_cmd_xsfer(touchfeature);
 	if (ret < 0)
-		NVT_ERR("send cmd via SPI failed, errno:%d", ret);
-
-	mutex_unlock(&ts->lock);
+		return ret;
+	ret = CTP_SPI_WRITE(ts->client, buf, has_value ? 3 : 2);
+	/* The controller requires spacing between host commands. */
 	msleep(35);
 	return ret;
 }
 
-
-static int nvt_set_cur_value(int nvt_mode, int nvt_value)
+static int nvt_apply_mode_locked(int mode, int value)
 {
-	bool skip = false;
-	uint8_t nvt_game_value[2] = {0};
-	uint8_t temp_value = 0;
-	uint8_t ret = 0;
+	bool active;
+	int ret;
 
-	if (nvt_mode >= Touch_Mode_NUM && nvt_mode < 0) {
-		NVT_ERR("%s, nvt mode is error:%d", __func__, nvt_mode);
-		return -EINVAL;
-	}
-
-	if (nvt_mode == Touch_Doubletap_Mode && ts && nvt_value >= 0) {
-		ts-> db_wakeup = nvt_value;
-		schedule_work(&ts->switch_mode_work);
-	}
-
-	xiaomi_touch_interfaces.touch_mode[nvt_mode][SET_CUR_VALUE] = nvt_value;
-
-	if (xiaomi_touch_interfaces.touch_mode[nvt_mode][SET_CUR_VALUE] >
-			xiaomi_touch_interfaces.touch_mode[nvt_mode][GET_MAX_VALUE]) {
-
-		xiaomi_touch_interfaces.touch_mode[nvt_mode][SET_CUR_VALUE] =
-				xiaomi_touch_interfaces.touch_mode[nvt_mode][GET_MAX_VALUE];
-
-	} else if (xiaomi_touch_interfaces.touch_mode[nvt_mode][SET_CUR_VALUE] <
-			xiaomi_touch_interfaces.touch_mode[nvt_mode][GET_MIN_VALUE]) {
-
-		xiaomi_touch_interfaces.touch_mode[nvt_mode][SET_CUR_VALUE] =
-				xiaomi_touch_interfaces.touch_mode[nvt_mode][GET_MIN_VALUE];
-	}
-
-	switch (nvt_mode) {
+	switch (mode) {
 	case Touch_Game_Mode:
-			break;
+		/* Use the controller's existing idle/active commands. The old
+		 * callback sent a zero host command for these two modes.
+		 */
+		ret = nvt_feature_command_locked(0x77, !value, true);
+		if (ret < 0)
+			return ret;
+		active = value || xiaomi_touch_interfaces.touch_mode[Touch_Active_MODE][SET_CUR_VALUE];
+		return nvt_feature_command_locked(active ? 0x61 : 0x62, 0, false);
 	case Touch_Active_MODE:
-			break;
-#ifdef SUPPORT_GAME_VERSION2
+		active = value || xiaomi_touch_interfaces.touch_mode[Touch_Game_Mode][SET_CUR_VALUE];
+		return nvt_feature_command_locked(active ? 0x61 : 0x62, 0, false);
 	case Touch_UP_THRESHOLD:
-			temp_value = xiaomi_touch_interfaces.touch_mode[Touch_UP_THRESHOLD][SET_CUR_VALUE];
-			nvt_game_value[0] = 0x71;
-			nvt_game_value[1] = temp_value - 1;
-			break;
+		return nvt_feature_command_locked(0x71, value - 1, true);
 	case Touch_Tolerance:
-			temp_value = xiaomi_touch_interfaces.touch_mode[Touch_Tolerance][SET_CUR_VALUE];
-			nvt_game_value[0] = 0x70;
-			nvt_game_value[1] = temp_value - 1;
-			break;
+		return nvt_feature_command_locked(0x70, value - 1, true);
 	case Touch_Aim_Sensitivity:
-			temp_value = xiaomi_touch_interfaces.touch_mode[Touch_Aim_Sensitivity][SET_CUR_VALUE];
-			nvt_game_value[0] = 0x79;
-			nvt_game_value[1] = temp_value - 1;
-			break;
+		return nvt_feature_command_locked(0x79, value - 1, true);
 	case Touch_Tap_Stability:
-			temp_value = xiaomi_touch_interfaces.touch_mode[Touch_Tap_Stability][SET_CUR_VALUE];
-			nvt_game_value[0] = 0x7A;
-			nvt_game_value[1] = temp_value - 1;
-			break;
-	case Touch_Expert_Mode:
-			if (!nvt_value)
-				goto end;
-			temp_value = xiaomi_touch_interfaces.touch_mode[Touch_Expert_Mode][SET_CUR_VALUE];
-			nvt_game_value[0] = 0x70;
-			nvt_game_value[1] = ts->touch_expert_array[(temp_value - 1) * 4] - 1;
-			nvt_touchfeature_set(nvt_game_value);
-			xiaomi_touch_interfaces.touch_mode[Touch_Tolerance][SET_CUR_VALUE] =
-						ts->touch_expert_array[(temp_value - 1) * 4];
-			xiaomi_touch_interfaces.touch_mode[Touch_Tolerance][GET_CUR_VALUE] =
-                                                 xiaomi_touch_interfaces.touch_mode[Touch_Tolerance][SET_CUR_VALUE];
-
-			nvt_game_value[0] = 0x71;
-			nvt_game_value[1] = ts->touch_expert_array[(temp_value - 1) * 4 + 1] - 1;
-			nvt_touchfeature_set(nvt_game_value);
-			xiaomi_touch_interfaces.touch_mode[Touch_UP_THRESHOLD][SET_CUR_VALUE] =
-						ts->touch_expert_array[(temp_value - 1) * 4 + 1];
-			xiaomi_touch_interfaces.touch_mode[Touch_UP_THRESHOLD][GET_CUR_VALUE] =
-                                                 xiaomi_touch_interfaces.touch_mode[Touch_UP_THRESHOLD][SET_CUR_VALUE];
-
-			nvt_game_value[0] = 0x79;
-			nvt_game_value[1] = ts->touch_expert_array[(temp_value - 1) * 4 + 2] - 1;
-			nvt_touchfeature_set(nvt_game_value);
-			xiaomi_touch_interfaces.touch_mode[Touch_Aim_Sensitivity][SET_CUR_VALUE] =
-						ts->touch_expert_array[(temp_value - 1) * 4 + 2];
-			xiaomi_touch_interfaces.touch_mode[Touch_Aim_Sensitivity][GET_CUR_VALUE] =
-                                                 xiaomi_touch_interfaces.touch_mode[Touch_Aim_Sensitivity][SET_CUR_VALUE];
-
-			nvt_game_value[0] = 0x7A;
-			nvt_game_value[1] = ts->touch_expert_array[(temp_value - 1) * 4 + 3] - 1;
-			xiaomi_touch_interfaces.touch_mode[Touch_Tap_Stability][SET_CUR_VALUE] =
-						ts->touch_expert_array[(temp_value - 1) * 4 + 3];
-			xiaomi_touch_interfaces.touch_mode[Touch_Tap_Stability][GET_CUR_VALUE] =
-                                                 xiaomi_touch_interfaces.touch_mode[Touch_Tap_Stability][SET_CUR_VALUE];
-			break;
-#else
-	case Touch_UP_THRESHOLD:
-			temp_value = xiaomi_touch_interfaces.touch_mode[Touch_UP_THRESHOLD][SET_CUR_VALUE];
-			nvt_game_value[0] = 0x71;
-			nvt_game_value[1] = temp_value - 1;
-			break;
-	case Touch_Tolerance:
-			temp_value = xiaomi_touch_interfaces.touch_mode[Touch_Tolerance][SET_CUR_VALUE];
-			nvt_game_value[0] = 0x70;
-			nvt_game_value[1] = temp_value - 1;
-			break;
-#endif
+		return nvt_feature_command_locked(0x7a, value - 1, true);
 	case Touch_Edge_Filter:
-			/* filter 0,1,2,3 = default,1,2,3 level*/
-			temp_value = xiaomi_touch_interfaces.touch_mode[Touch_Edge_Filter][SET_CUR_VALUE];
-			nvt_game_value[0] = 0x72;
-			nvt_game_value[1] = temp_value;
-			break;
+		return nvt_feature_command_locked(0x72, value, true);
 	case Touch_Panel_Orientation:
-			/* 0,1,2,3 = 0, 90, 180,270 Counter-clockwise*/
-			temp_value = xiaomi_touch_interfaces.touch_mode[Touch_Panel_Orientation][SET_CUR_VALUE];
-			if (temp_value == 0 || temp_value == 2) {
-				nvt_game_value[0] = 0xBA;
-			} else if (temp_value == 1) {
-				nvt_game_value[0] = 0xBC;
-			} else if (temp_value == 3) {
-				nvt_game_value[0] = 0xBB;
-			}
-			nvt_game_value[1] = 0;
-			break;
+		return nvt_feature_command_locked(value == 1 ? 0xbc : value == 3 ? 0xbb : 0xba, 0, true);
 	case Touch_Resist_RF:
-			temp_value = xiaomi_touch_interfaces.touch_mode[Touch_Resist_RF][SET_CUR_VALUE];
-			if (temp_value == 0) {
-				nvt_game_value[0] = 0x76;
-			} else if (temp_value == 1) {
-				nvt_game_value[0] = 0x75;
-			}
-			nvt_game_value[1] = 0;
-			break;
+		return nvt_feature_command_locked(value ? 0x75 : 0x76, 0, true);
 	default:
-			/* Don't support */
-			skip = true;
-			break;
-	};
-
-	NVT_LOG("mode:%d, value:%d,temp_value:%d,game value:0x%x,0x%x", nvt_mode, nvt_value, temp_value, nvt_game_value[0], nvt_game_value[1]);
-
-	if (!skip) {
-		xiaomi_touch_interfaces.touch_mode[nvt_mode][GET_CUR_VALUE] =
-						xiaomi_touch_interfaces.touch_mode[nvt_mode][SET_CUR_VALUE];
-
-		ret = nvt_touchfeature_set(nvt_game_value);
-		if (ret < 0) {
-			NVT_ERR("change game mode fail");
-		}
-	} else {
-		NVT_LOG("Cmd is not support,skip!");
+		return -EOPNOTSUPP;
 	}
-end:
+}
+
+/* Called after a successful firmware download, with ts->lock held. This also
+ * restores controls after ESD/WDT recovery without changing the firmware path.
+ */
+int nvt_touchfeature_restore_locked(void)
+{
+	static const int modes[] = {
+		Touch_Game_Mode, Touch_Active_MODE, Touch_Tolerance,
+		Touch_UP_THRESHOLD, Touch_Aim_Sensitivity, Touch_Tap_Stability,
+		Touch_Edge_Filter, Touch_Panel_Orientation, Touch_Resist_RF,
+	};
+	int i, mode, ret;
+
+	lockdep_assert_held(&ts->lock);
+	ts->touchfeature_fw_ready = true;
+	if (!ts->touchfeature_ready)
+		return 0;
+	if (ts->ic_state == NVT_IC_SUSPEND_IN || ts->ic_state == NVT_IC_SUSPEND_OUT)
+		return nvt_feature_command_locked(ts->db_wakeup ? 0x13 : 0x11, 0, false);
+	for (i = 0; i < ARRAY_SIZE(modes); i++) {
+		mode = modes[i];
+		/* Untouched modes retain the firmware defaults used by basic touch. */
+		if (!(ts->touchfeature_modes & BIT(mode)))
+			continue;
+		ret = nvt_apply_mode_locked(mode, xiaomi_touch_interfaces.touch_mode[mode][SET_CUR_VALUE]);
+		if (ret < 0)
+			return ret;
+		xiaomi_touch_interfaces.touch_mode[mode][GET_CUR_VALUE] =
+			xiaomi_touch_interfaces.touch_mode[mode][SET_CUR_VALUE];
+	}
+	return ts->palm_sensor_configured ? nvt_set_pocket_palm_switch(ts->palm_sensor_switch) : 0;
+}
+
+static int nvt_set_mode_locked(int mode, int value)
+{
+	static const int expert_modes[] = {
+		Touch_Tolerance, Touch_UP_THRESHOLD,
+		Touch_Aim_Sensitivity, Touch_Tap_Stability,
+	};
+	int *v = xiaomi_touch_interfaces.touch_mode[mode];
+	int ret = 0, i, setting;
+	bool apply = bTouchIsAwake && !ts->dev_pm_suspend && ts->touchfeature_fw_ready;
+
+	value = clamp(value, v[GET_MIN_VALUE], v[GET_MAX_VALUE]);
+	if (mode == Touch_Doubletap_Mode) {
+		/* Freeze the state seen by the panel until the next display resume.
+		 * In particular, disabling while asleep must not cut gesture power.
+		 */
+		if (!bTouchIsAwake || ts->dev_pm_suspend)
+			ts->gesture_command_delayed = value;
+		else {
+			ts->db_wakeup = value;
+			ts->gesture_command_delayed = -1;
+			tp_enable_doubleclick(value);
+		}
+	} else if (mode == Touch_Expert_Mode) {
+		for (i = 0; value && i < ARRAY_SIZE(expert_modes); i++) {
+			setting = ts->touch_expert_array[(value - 1) * 4 + i];
+			ret = nvt_set_mode_locked(expert_modes[i], setting);
+			if (ret < 0)
+				return ret;
+		}
+	} else if (apply) {
+		ret = nvt_apply_mode_locked(mode, value);
+		if (ret < 0)
+			return ret;
+	}
+	ts->touchfeature_modes |= BIT(mode);
+	v[SET_CUR_VALUE] = value;
+	/* GET_CUR reports the accepted policy, including queued sleep updates. */
+	v[GET_CUR_VALUE] = value;
 	return 0;
+}
+
+static int nvt_set_cur_value(int mode, int value)
+{
+	int ret;
+
+	if (mode < 0 || mode >= Touch_Mode_NUM)
+		return -EINVAL;
+	if (!nvt_mode_supported(mode))
+		return -EOPNOTSUPP;
+	if (!ts)
+		return -ENODEV;
+	mutex_lock(&ts->lock);
+	ret = ts->removing ? -ENODEV : nvt_set_mode_locked(mode, value);
+	mutex_unlock(&ts->lock);
+	return ret;
 }
 
 static char nvt_touch_vendor_read(void)
@@ -2230,84 +2106,73 @@ static char nvt_touch_vendor_read(void)
 
 static u8 nvt_panel_vendor_read(void)
 {
-	if (ts)
-		return ts->lockdown_info[1];
-	else
-		return 0;
+	return ts->lockdown_info[1];
 }
 
 static u8 nvt_panel_color_read(void)
 {
-	if (ts)
-		return ts->lockdown_info[2];
-	else
-		return 0;
+	return ts->lockdown_info[2];
 }
 
 static u8 nvt_panel_display_read(void)
 {
-	if (ts)
-		return ts->lockdown_info[1];
-	else
-		return 0;
+	return ts->lockdown_info[1];
 }
 
-static int nvt_get_mode_value(int mode, int value_type)
+static int nvt_get_mode_value(int mode, int type)
 {
-	int value = -1;
+	int value;
 
-	if (mode < Touch_Mode_NUM && mode >= 0)
-		value = xiaomi_touch_interfaces.touch_mode[mode][value_type];
-	else
-		NVT_ERR("%s, don't support\n", __func__);
-
+	if (mode < 0 || mode >= Touch_Mode_NUM || type < GET_CUR_VALUE || type > GET_MAX_VALUE)
+		return -EINVAL;
+	if (!nvt_mode_supported(mode))
+		return -EOPNOTSUPP;
+	mutex_lock(&ts->lock);
+	value = xiaomi_touch_interfaces.touch_mode[mode][type];
+	mutex_unlock(&ts->lock);
 	return value;
 }
 
 static int nvt_get_mode_all(int mode, int *value)
 {
-	if (mode < Touch_Mode_NUM && mode >= 0) {
-		value[0] = xiaomi_touch_interfaces.touch_mode[mode][GET_CUR_VALUE];
-		value[1] = xiaomi_touch_interfaces.touch_mode[mode][GET_DEF_VALUE];
-		value[2] = xiaomi_touch_interfaces.touch_mode[mode][GET_MIN_VALUE];
-		value[3] = xiaomi_touch_interfaces.touch_mode[mode][GET_MAX_VALUE];
-	} else {
-		NVT_ERR("%s, don't support\n",  __func__);
-	}
-	NVT_LOG("%s, mode:%d, value:%d:%d:%d:%d\n", __func__, mode, value[0],
-					value[1], value[2], value[3]);
-
+	if (mode < 0 || mode >= Touch_Mode_NUM || !value)
+		return -EINVAL;
+	if (!nvt_mode_supported(mode))
+		return -EOPNOTSUPP;
+	mutex_lock(&ts->lock);
+	value[0] = xiaomi_touch_interfaces.touch_mode[mode][GET_CUR_VALUE];
+	value[1] = xiaomi_touch_interfaces.touch_mode[mode][GET_DEF_VALUE];
+	value[2] = xiaomi_touch_interfaces.touch_mode[mode][GET_MIN_VALUE];
+	value[3] = xiaomi_touch_interfaces.touch_mode[mode][GET_MAX_VALUE];
+	mutex_unlock(&ts->lock);
 	return 0;
 }
 
 static int nvt_reset_mode(int mode)
 {
-	int i = 0;
+	int i, ret = 0;
 
-	NVT_LOG("nvt_reset_mode enter\n");
-
-	if (mode < Touch_Report_Rate && mode > 0) {
-		xiaomi_touch_interfaces.touch_mode[mode][SET_CUR_VALUE] =
-			xiaomi_touch_interfaces.touch_mode[mode][GET_DEF_VALUE];
-		nvt_set_cur_value(mode, xiaomi_touch_interfaces.touch_mode[mode][SET_CUR_VALUE]);
-	} else if (mode == 0) {
-		for (i = 0; i <= Touch_Report_Rate; i++) {
-			if (i == Touch_Panel_Orientation) {
-				xiaomi_touch_interfaces.touch_mode[i][SET_CUR_VALUE] =
-				xiaomi_touch_interfaces.touch_mode[i][GET_CUR_VALUE];
-			} else {
-				xiaomi_touch_interfaces.touch_mode[i][SET_CUR_VALUE] =
-				xiaomi_touch_interfaces.touch_mode[i][GET_DEF_VALUE];
-			}
-			nvt_set_cur_value(i, xiaomi_touch_interfaces.touch_mode[i][SET_CUR_VALUE]);
+	if (mode < 0 || mode >= Touch_Mode_NUM)
+		return -EINVAL;
+	mutex_lock(&ts->lock);
+	/* Vendor ABI: RESET_MODE(0) resets the game group, preserving orientation.
+	 * Doubletap and RF are independent settings and may be reset by ID.
+	 */
+	if (!mode) {
+		for (i = 0; i < Touch_Report_Rate; i++) {
+			if (i == Touch_Panel_Orientation)
+				continue;
+			ret = nvt_set_mode_locked(i, xiaomi_touch_interfaces.touch_mode[i][GET_DEF_VALUE]);
+			if (ret < 0)
+				break;
 		}
+	} else if (nvt_mode_supported(mode)) {
+		ret = nvt_set_mode_locked(mode, xiaomi_touch_interfaces.touch_mode[mode][GET_DEF_VALUE]);
 	} else {
-		NVT_ERR("%s, don't support\n",  __func__);
+		ret = -EOPNOTSUPP;
 	}
-
-	NVT_LOG("%s, mode:%d\n",  __func__, mode);
-
-	return 0;
+	mutex_unlock(&ts->lock);
+	return ret;
 }
 #endif
 
@@ -2546,7 +2411,9 @@ static int nvt_write_ic_command(int mode, bool enable)
 		break;
 	default: return -EINVAL;
 	}
-	nvt_set_page(ts->mmap->EVENT_BUF_ADDR | EVENT_MAP_HOST_CMD);
+	ret = nvt_set_page(ts->mmap->EVENT_BUF_ADDR | EVENT_MAP_HOST_CMD);
+	if (ret < 0)
+		return ret;
 	if (0xff != data[2])
 		ret = CTP_SPI_WRITE(ts->client, data, sizeof(data) / sizeof(data[0]));
 	else
@@ -2559,49 +2426,41 @@ static int nvt_write_ic_command(int mode, bool enable)
 static int nvt_ts_power_supply_event(struct notifier_block *nb, unsigned long event, void *ptr)
 {
 	struct nvt_ts_data *ts_data = container_of(nb, struct nvt_ts_data,  power_supply_notifier);
-	if (ts_data)
+	if (ts_data && !READ_ONCE(ts_data->removing))
 		queue_work(ts_data->ts_workqueue, &ts_data->power_supply_work);
 	return 0;
 }
 
 static void nvt_ts_power_supply_work(struct work_struct *work)
 {
+	struct nvt_ts_data *data = container_of(work, struct nvt_ts_data, power_supply_work);
+	union power_supply_propval status;
+	bool charging;
 	int ret;
-	struct nvt_ts_data *ts_data = container_of(work, struct nvt_ts_data, power_supply_work);
-	union power_supply_propval cur_chgr = {0,};
 
-	if (!ts_data->battery_psy) {
-		NVT_ERR("battery psy is NULL, something error!!");
+	if (!data->battery_psy)
 		return;
-	}
-	ret = power_supply_get_property(ts_data->battery_psy, POWER_SUPPLY_PROP_STATUS, &cur_chgr);
-	if (ret < 0) {
-		NVT_ERR("get psy property failed!!, skip charger mode handler");
+	ret = power_supply_get_property(data->battery_psy, POWER_SUPPLY_PROP_STATUS, &status);
+	if (ret < 0)
 		return;
-	}
-
-	switch (cur_chgr.intval) {
-	case POWER_SUPPLY_STATUS_CHARGING:
-		if (!ts_data->charger_mode) {
-			if (ts->ic_state ==  NVT_IC_RESUME_OUT)
-				ret = nvt_write_ic_command(WRITE_IC_CHARGER_STATE, true);
-			ts_data->charger_mode = true;
-			NVT_LOG("enter charger mode,ret = %d", ret);
+	if (status.intval != POWER_SUPPLY_STATUS_CHARGING &&
+	    status.intval != POWER_SUPPLY_STATUS_DISCHARGING &&
+	    status.intval != POWER_SUPPLY_STATUS_NOT_CHARGING)
+		return;
+	charging = status.intval == POWER_SUPPLY_STATUS_CHARGING;
+	mutex_lock(&data->lock);
+	if (data->removing)
+		goto out;
+	if (charging != data->charger_mode && bTouchIsAwake && !data->dev_pm_suspend) {
+		ret = nvt_write_ic_command(WRITE_IC_CHARGER_STATE, charging);
+		if (ret < 0) {
+			dev_err(&data->client->dev, "charger mode update failed: %d\n", ret);
+			goto out;
 		}
-		break;
-	case POWER_SUPPLY_STATUS_DISCHARGING:
-	case POWER_SUPPLY_STATUS_NOT_CHARGING:
-	if (ts_data->charger_mode) {
-		if (ts->ic_state ==  NVT_IC_RESUME_OUT)
-			ret = nvt_write_ic_command(WRITE_IC_CHARGER_STATE, false);
-		ts_data->charger_mode = false;
-		NVT_LOG("exit charger mode,ret = %d", ret);
-		}
-		break;
-	default :
-		NVT_ERR("unsupport charger state %d", cur_chgr.intval);
-		break;
 	}
+	data->charger_mode = charging;
+out:
+	mutex_unlock(&data->lock);
 }
 
 /*******************************************************
@@ -2617,7 +2476,13 @@ static int32_t nvt_ts_probe(struct spi_device *client)
 	struct attribute_group *attrs_p = NULL;
 
 	NVT_LOG("start\n");
-
+#if IS_ENABLED(CONFIG_TOUCHSCREEN_XIAOMI_TOUCHFEATURE)
+	ret = xiaomitouch_is_ready();
+	if (ret)
+		return ret;
+#endif
+	if (ts)
+		return -EBUSY;
 	ts = kzalloc(sizeof(struct nvt_ts_data), GFP_KERNEL);
 	if (ts == NULL) {
 		NVT_ERR("failed to allocated memory for nvt ts data\n");
@@ -2633,14 +2498,14 @@ static int32_t nvt_ts_probe(struct spi_device *client)
 		return -ENOMEM;
 	}
 
+	ts->client = client;
+	spi_set_drvdata(client, ts);
 	/* ---parse dts--- */
 	ret = nvt_parse_dt(&client->dev);
 	if (ret) {
 		NVT_ERR("parse dt error\n");
 		goto err_spi_setup;
 	}
-	ts->client = client;
-	spi_set_drvdata(ts->client, ts);
 
 	/* ---prepare for spi parameter--- */
 	if (ts->client->controller->flags & SPI_CONTROLLER_HALF_DUPLEX) {
@@ -2656,12 +2521,14 @@ static int32_t nvt_ts_probe(struct spi_device *client)
 	ts->ts_workqueue = create_singlethread_workqueue("nvt_wq");
 	if (!ts->ts_workqueue) {
 		NVT_ERR("create nvt workqueue fail");
+		ret = -ENOMEM;
+		goto err_spi_setup;
 	}
 
 	ts->selftest_wq = create_singlethread_workqueue("selftest_wq");
 	if (!ts->selftest_wq) {
 		ret = -ENOMEM;
-		goto err_create_nvt_selftest_wq;
+		goto err_spi_setup;
 	}
 
 	ret = spi_setup(ts->client);
@@ -2699,6 +2566,10 @@ static int32_t nvt_ts_probe(struct spi_device *client)
 
 	mutex_init(&ts->lock);
 	mutex_init(&ts->xbuf_lock);
+#if IS_ENABLED(CONFIG_TOUCHSCREEN_XIAOMI_TOUCHFEATURE)
+	nvt_init_touchmode_data();
+#endif
+	tp_enable_doubleclick(false);
 
 	/* ---eng reset before TP_RESX high */
 
@@ -2780,7 +2651,11 @@ static int32_t nvt_ts_probe(struct spi_device *client)
 	}
 
 	ts->client->irq = gpio_to_irq(ts->irq_gpio);
-	if (ts->client->irq) {
+	if (ts->client->irq <= 0) {
+		ret = ts->client->irq ? ts->client->irq : -EINVAL;
+		goto err_int_request_failed;
+	}
+	{
 		NVT_LOG("int_trigger_type=%d\n", ts->int_trigger_type);
 		ts->irq_enabled = true;
 		ret = request_threaded_irq(ts->client->irq, NULL, nvt_ts_work_func,
@@ -2793,8 +2668,6 @@ static int32_t nvt_ts_probe(struct spi_device *client)
 			NVT_LOG("request irq %d succeed\n", ts->client->irq);
 		}
 	}
-
-	INIT_WORK(&ts->switch_mode_work, nvt_switch_mode_work);
 
 	pm_stay_awake(&ts->client->dev);
 	nvt_lockdown_wq = alloc_workqueue("nvt_lockdown_wq", WQ_UNBOUND | WQ_MEM_RECLAIM, 1);
@@ -2812,7 +2685,7 @@ static int32_t nvt_ts_probe(struct spi_device *client)
 	queue_delayed_work(nvt_lockdown_wq, &ts->nvt_lockdown_work, msecs_to_jiffies(1000));
 
 #if WAKEUP_GESTURE
-	device_init_wakeup(&ts->input_dev->dev, 1);
+	device_init_wakeup(&ts->client->dev, 1);
 #endif
 	ts->charger_mode = false;
 	ts->ic_state = NVT_IC_INIT;
@@ -2881,12 +2754,15 @@ static int32_t nvt_ts_probe(struct spi_device *client)
 	attrs_p = (struct attribute_group *)devm_kzalloc(&client->dev, sizeof(*attrs_p), GFP_KERNEL);
 	if (!attrs_p) {
 		NVT_ERR("no mem to alloc");
-		goto err_mp_proc_init_failed;
+		ret = -ENOMEM;
+		goto err_panel_attrs_failed;
 	}
 	ts->attrs = attrs_p;
 	attrs_p->name = "panel_info";
 	attrs_p->attrs = nvt_panel_attr;
 	ret = sysfs_create_group(&client->dev.kobj, ts->attrs);
+	if (ret)
+		goto err_panel_attrs_failed;
 
 	ts->event_wq = alloc_workqueue("nvt-event-queue",
 		WQ_UNBOUND | WQ_HIGHPRI | WQ_CPU_INTENSIVE, 1);
@@ -2933,8 +2809,13 @@ static int32_t nvt_ts_probe(struct spi_device *client)
 		NVT_ERR("get battery psy failed, don't register callback for charger mode");
 	else {
 		ts->power_supply_notifier.notifier_call = nvt_ts_power_supply_event;
-		power_supply_reg_notifier(&ts->power_supply_notifier);
-		NVT_LOG("register callback for charger mode successful");
+		ret = power_supply_reg_notifier(&ts->power_supply_notifier);
+		if (!ret)
+			ts->power_supply_registered = true;
+		else {
+			power_supply_put(ts->battery_psy);
+			ts->battery_psy = NULL;
+		}
 	}
 
 
@@ -2945,27 +2826,46 @@ static int32_t nvt_ts_probe(struct spi_device *client)
 		debugfs_create_file("touch_boost", 0660, ts->debugfs, ts, &nvt_touch_test_fops);
 	}
 #endif
-#if IS_ENABLED(CONFIG_TOUCHSCREEN_XIAOMI_TOUCHFEATURE)
-			xiaomi_touch_interfaces.touch_vendor_read = nvt_touch_vendor_read;
-			xiaomi_touch_interfaces.panel_display_read = nvt_panel_display_read;
-			xiaomi_touch_interfaces.panel_vendor_read = nvt_panel_vendor_read;
-			xiaomi_touch_interfaces.panel_color_read = nvt_panel_color_read;
-			xiaomi_touch_interfaces.getModeValue = nvt_get_mode_value;
-			xiaomi_touch_interfaces.setModeValue = nvt_set_cur_value;
-			xiaomi_touch_interfaces.resetMode = nvt_reset_mode;
-			xiaomi_touch_interfaces.getModeAll = nvt_get_mode_all;
-			xiaomi_touch_interfaces.palm_sensor_write = nvt_palm_sensor_write;
-			nvt_init_touchmode_data();
-			xiaomitouch_register_modedata(0, &xiaomi_touch_interfaces);
-#endif
-
+	mutex_lock(&ts->lock);
 	bTouchIsAwake = 1;
+	mutex_unlock(&ts->lock);
+#if IS_ENABLED(CONFIG_TOUCHSCREEN_XIAOMI_TOUCHFEATURE)
+	xiaomi_touch_interfaces.touch_vendor_read = nvt_touch_vendor_read;
+	xiaomi_touch_interfaces.panel_display_read = nvt_panel_display_read;
+	xiaomi_touch_interfaces.panel_vendor_read = nvt_panel_vendor_read;
+	xiaomi_touch_interfaces.panel_color_read = nvt_panel_color_read;
+	xiaomi_touch_interfaces.getModeValue = nvt_get_mode_value;
+	xiaomi_touch_interfaces.setModeValue = nvt_set_cur_value;
+	xiaomi_touch_interfaces.resetMode = nvt_reset_mode;
+	xiaomi_touch_interfaces.getModeAll = nvt_get_mode_all;
+	xiaomi_touch_interfaces.palm_sensor_write = nvt_palm_sensor_write;
+	ret = xiaomitouch_register_modedata(0, &xiaomi_touch_interfaces);
+	if (ret)
+		goto err_touchfeature_register;
+	ts->touchfeature_registered = true;
+#endif
 	NVT_LOG("end\n");
 
 	nvt_irq_enable(true);
 
 	return 0;
 
+#if IS_ENABLED(CONFIG_TOUCHSCREEN_XIAOMI_TOUCHFEATURE)
+err_touchfeature_register:
+	mutex_lock(&ts->lock);
+	ts->removing = true;
+	bTouchIsAwake = 0;
+	mutex_unlock(&ts->lock);
+	tp_enable_doubleclick(false);
+	debugfs_remove_recursive(ts->debugfs);
+	if (ts->power_supply_registered)
+		power_supply_unreg_notifier(&ts->power_supply_notifier);
+	cancel_work_sync(&ts->power_supply_work);
+	if (ts->battery_psy) {
+		power_supply_put(ts->battery_psy);
+		ts->battery_psy = NULL;
+	}
+#endif
 #ifdef MI_DRM_NOTIFIER
 	if (mi_disp_unregister_client(&ts->drm_notif))
 		NVT_ERR("Error occurred while unregistering drm_notifier.\n");
@@ -2981,9 +2881,15 @@ err_register_early_suspend_failed:
 #endif
 	destroy_workqueue(ts->event_wq);
 err_alloc_work_thread_failed:
+	sysfs_remove_group(&client->dev.kobj, ts->attrs);
+err_panel_attrs_failed:
 #if NVT_TOUCH_MP
-nvt_mp_proc_deinit();
 err_mp_proc_init_failed:
+	nvt_mp_proc_deinit();
+#ifndef NVT_SAVE_TESTDATA_IN_FILE
+	if (ts->testdata)
+		nvt_test_data_proc_deinit();
+#endif
 #endif
 #if NVT_TOUCH_EXT_PROC
 nvt_extra_proc_deinit();
@@ -2993,7 +2899,6 @@ err_extra_proc_init_failed:
 nvt_flash_proc_deinit();
 err_flash_proc_init_failed:
 #endif
-sysfs_remove_group(&client->dev.kobj,ts->attrs);
 #if NVT_TOUCH_ESD_PROTECT
 	if (nvt_esd_check_wq) {
 		cancel_delayed_work_sync(&nvt_esd_check_work);
@@ -3015,11 +2920,10 @@ err_create_nvt_fwu_wq_failed:
 		nvt_lockdown_wq = NULL;
 	}
 #endif
-err_create_nvt_selftest_wq:
 err_create_nvt_lockdown_wq_failed:
 	pm_relax(&ts->client->dev);
 #if WAKEUP_GESTURE
-	device_init_wakeup(&ts->input_dev->dev, 0);
+	device_init_wakeup(&ts->client->dev, 0);
 #endif
 	free_irq(ts->client->irq, ts);
 err_int_request_failed:
@@ -3032,6 +2936,8 @@ err_input_register_device_failed:
 	}
 err_input_dev_alloc_failed:
 err_chipvertrim_failed:
+	if (ts->selftest_wq)
+		flush_workqueue(ts->selftest_wq);
 	mutex_destroy(&ts->xbuf_lock);
 	mutex_destroy(&ts->lock);
 	nvt_gpio_deconfig(ts);
@@ -3064,23 +2970,73 @@ Description:
 return:
 	Executive outcomes. 0---succeed.
 *******************************************************/
-static void nvt_ts_remove(struct spi_device *client)
+/* Stop every producer before freeing controller state. Provider unregister
+ * drains framework callbacks; notifier removal and workqueue destruction drain
+ * the asynchronous display, charger, firmware and test paths.
+ */
+static void nvt_stop_async(void)
 {
-	NVT_LOG("Removing driver...\n");
-
+	mutex_lock(&ts->lock);
+	if (ts->removing) {
+		mutex_unlock(&ts->lock);
+		return;
+	}
+	ts->removing = true;
+	mutex_unlock(&ts->lock);
+#if IS_ENABLED(CONFIG_TOUCHSCREEN_XIAOMI_TOUCHFEATURE)
+	if (ts->touchfeature_registered) {
+		xiaomitouch_unregister_modedata(0, &xiaomi_touch_interfaces);
+		ts->touchfeature_registered = false;
+	}
+#endif
 #ifdef MI_DRM_NOTIFIER
-	if (mi_disp_unregister_client(&ts->drm_notif))
-		NVT_ERR("Error occurred while unregistering drm_notifier.\n");
+	mi_disp_unregister_client(&ts->drm_notif);
 #else
-	if (fb_unregister_client(&ts->fb_notif))
-		NVT_ERR("Error occurred while unregistering fb_notifier.\n");
+	fb_unregister_client(&ts->fb_notif);
 #endif
 #if defined(CONFIG_HAS_EARLYSUSPEND)
 	unregister_early_suspend(&ts->early_suspend);
 #endif
-#ifndef NVT_SAVE_TESTDATA_IN_FILE
-	nvt_test_data_proc_deinit();
+	if (ts->power_supply_registered) {
+		power_supply_unreg_notifier(&ts->power_supply_notifier);
+		ts->power_supply_registered = false;
+	}
+	cancel_work_sync(&ts->power_supply_work);
+	if (ts->event_wq) {
+		destroy_workqueue(ts->event_wq);
+		ts->event_wq = NULL;
+	}
+	if (ts->ts_workqueue) {
+		destroy_workqueue(ts->ts_workqueue);
+		ts->ts_workqueue = NULL;
+	}
+	nvt_irq_enable(false);
+	synchronize_irq(ts->client->irq);
+#if NVT_TOUCH_ESD_PROTECT
+	if (nvt_esd_check_wq) {
+		cancel_delayed_work_sync(&nvt_esd_check_work);
+		nvt_esd_check_enable(false);
+		destroy_workqueue(nvt_esd_check_wq);
+		nvt_esd_check_wq = NULL;
+	}
 #endif
+#if BOOT_UPDATE_FIRMWARE
+	if (nvt_fwu_wq) {
+		cancel_delayed_work_sync(&ts->nvt_fwu_work);
+		destroy_workqueue(nvt_fwu_wq);
+		nvt_fwu_wq = NULL;
+	}
+	if (nvt_lockdown_wq) {
+		cancel_delayed_work_sync(&ts->nvt_lockdown_work);
+		destroy_workqueue(nvt_lockdown_wq);
+		nvt_lockdown_wq = NULL;
+	}
+#endif
+#ifdef CONFIG_TOUCHSCREEN_NVT_DEBUG_FS
+	debugfs_remove_recursive(ts->debugfs);
+	ts->debugfs = NULL;
+#endif
+	sysfs_remove_group(&ts->client->dev.kobj, ts->attrs);
 #if NVT_TOUCH_MP
 	nvt_mp_proc_deinit();
 #endif
@@ -3090,102 +3046,46 @@ static void nvt_ts_remove(struct spi_device *client)
 #if NVT_TOUCH_PROC
 	nvt_flash_proc_deinit();
 #endif
-sysfs_remove_group(&client->dev.kobj,ts->attrs);
-#if NVT_TOUCH_ESD_PROTECT
-	if (nvt_esd_check_wq) {
-		cancel_delayed_work_sync(&nvt_esd_check_work);
-		nvt_esd_check_enable(false);
-		destroy_workqueue(nvt_esd_check_wq);
-		nvt_esd_check_wq = NULL;
-	}
-#endif
-
-#if BOOT_UPDATE_FIRMWARE
-	if (nvt_fwu_wq) {
-		cancel_delayed_work_sync(&ts->nvt_fwu_work);
-		destroy_workqueue(nvt_fwu_wq);
-		nvt_fwu_wq = NULL;
-	}
-#endif
-
-#if WAKEUP_GESTURE
-	device_init_wakeup(&ts->input_dev->dev, 0);
-#endif
-
-	nvt_irq_enable(false);
-	free_irq(ts->client->irq, ts);
-
-	mutex_destroy(&ts->xbuf_lock);
-	mutex_destroy(&ts->lock);
-
-	nvt_gpio_deconfig(ts);
-
-	if (ts->input_dev) {
-		input_unregister_device(ts->input_dev);
-		ts->input_dev = NULL;
-	}
-
-	if (ts->ts_workqueue)
-		destroy_workqueue(ts->ts_workqueue);
 	if (ts->selftest_wq) {
 		flush_workqueue(ts->selftest_wq);
 		destroy_workqueue(ts->selftest_wq);
 		ts->selftest_wq = NULL;
 	}
-	spi_set_drvdata(ts->client, NULL);
-
-	if (ts) {
-		kfree(ts);
-		ts = NULL;
+#ifndef NVT_SAVE_TESTDATA_IN_FILE
+	nvt_test_data_proc_deinit();
+#endif
+	if (ts->irq_wake_enabled) {
+		disable_irq_wake(ts->client->irq);
+		ts->irq_wake_enabled = false;
 	}
+	tp_enable_doubleclick(false);
+#if WAKEUP_GESTURE
+	device_init_wakeup(&ts->client->dev, false);
+#endif
+	if (ts->battery_psy) {
+		power_supply_put(ts->battery_psy);
+		ts->battery_psy = NULL;
+	}
+}
+
+static void nvt_ts_remove(struct spi_device *client)
+{
+	nvt_stop_async();
+	free_irq(client->irq, ts);
+	nvt_gpio_deconfig(ts);
+	input_unregister_device(ts->input_dev);
+	mutex_destroy(&ts->xbuf_lock);
+	mutex_destroy(&ts->lock);
+	spi_set_drvdata(client, NULL);
+	kfree(ts->xbuf);
+	kfree(ts);
+	ts = NULL;
+	bTouchIsAwake = 0;
 }
 
 static void nvt_ts_shutdown(struct spi_device *client)
 {
-	NVT_LOG("Shutdown driver...\n");
-
-	nvt_irq_enable(false);
-
-#ifdef MI_DRM_NOTIFIER
-	if (mi_disp_unregister_client(&ts->drm_notif))
-		NVT_ERR("Error occurred while unregistering drm_notifier.\n");
-#else
-	if (fb_unregister_client(&ts->fb_notif))
-		NVT_ERR("Error occurred while unregistering fb_notifier.\n");
-#endif
-#if defined(CONFIG_HAS_EARLYSUSPEND)
-	unregister_early_suspend(&ts->early_suspend);
-#endif
-#if NVT_TOUCH_MP
-	nvt_mp_proc_deinit();
-#endif
-#if NVT_TOUCH_EXT_PROC
-	nvt_extra_proc_deinit();
-#endif
-#if NVT_TOUCH_PROC
-	nvt_flash_proc_deinit();
-#endif
-
-#if NVT_TOUCH_ESD_PROTECT
-	if (nvt_esd_check_wq) {
-		cancel_delayed_work_sync(&nvt_esd_check_work);
-		nvt_esd_check_enable(false);
-		destroy_workqueue(nvt_esd_check_wq);
-		nvt_esd_check_wq = NULL;
-	}
-#endif /* #if NVT_TOUCH_ESD_PROTECT */
-
-#if BOOT_UPDATE_FIRMWARE
-	if (nvt_fwu_wq) {
-		cancel_delayed_work_sync(&ts->nvt_fwu_work);
-		destroy_workqueue(nvt_fwu_wq);
-		nvt_fwu_wq = NULL;
-	}
-#endif
-
-#if WAKEUP_GESTURE
-	device_init_wakeup(&ts->input_dev->dev, 0);
-#endif
+	nvt_stop_async();
 }
 
 /*******************************************************
@@ -3197,198 +3097,159 @@ return:
 *******************************************************/
 static int32_t nvt_ts_suspend(struct device *dev)
 {
-	uint8_t buf[4] = {0};
-#if MT_PROTOCOL_B
-	uint32_t i = 0;
-#endif
-	int ret = 0;
-	if (!bTouchIsAwake) {
-		NVT_LOG("Touch is already suspend\n");
+	u8 buf[] = { EVENT_MAP_HOST_CMD, 0x11 };
+	unsigned int i;
+	bool gesture;
+	int ret, wake_ret;
+
+	pm_stay_awake(dev);
+	mutex_lock(&ts->lock);
+	if (!bTouchIsAwake || ts->removing) {
+		mutex_unlock(&ts->lock);
+		pm_relax(dev);
 		return 0;
 	}
-	pm_stay_awake(dev);
+	/* Freeze controller and panel policy before dropping the lock to drain
+	 * IRQ/ESD work. HAL writes from here onward are queued until resume.
+	 */
 	ts->ic_state = NVT_IC_SUSPEND_IN;
-
-	if (!ts->db_wakeup)
-		nvt_irq_enable(false);	/*must before hold lock*/
-
+	bTouchIsAwake = 0;
+	gesture = ts->db_wakeup;
+	tp_enable_doubleclick(gesture);
+	mutex_unlock(&ts->lock);
+	nvt_irq_enable(false);
 #if NVT_TOUCH_ESD_PROTECT
-	NVT_LOG("cancel delayed work sync\n");
 	cancel_delayed_work_sync(&nvt_esd_check_work);
 	nvt_esd_check_enable(false);
-#endif /* #if NVT_TOUCH_ESD_PROTECT */
-
-	mutex_lock(&ts->lock);
-
-	NVT_LOG("start\n");
-
-	bTouchIsAwake = 0;
-
-#if IS_ENABLED(CONFIG_TOUCHSCREEN_XIAOMI_TOUCHFEATURE)
-	if (ts->palm_sensor_switch) {
-		NVT_LOG("palm sensor on status, switch to off\n");
-		update_palm_sensor_value(0);
-		nvt_set_pocket_palm_switch(false);
-	}
 #endif
-	mdelay(10);
-	if (ts->db_wakeup) {
-		/* ---write command to enter "wakeup gesture mode"--- */
-		buf[0] = EVENT_MAP_HOST_CMD;
-		buf[1] = 0x13;
-		CTP_SPI_WRITE(ts->client, buf, 2);
-
-		enable_irq_wake(ts->client->irq);
-
-		NVT_LOG("Enabled touch wakeup gesture\n");
-
-	} else {
-		/* ---write command to enter "deep sleep mode"--- */
-		buf[0] = EVENT_MAP_HOST_CMD;
-		buf[1] = 0x11;
-		CTP_SPI_WRITE(ts->client, buf, 2);
-		if (ts->ts_pinctrl) {
-			ret = pinctrl_select_state(ts->ts_pinctrl, ts->pinctrl_state_suspend);
-
-			if (ret < 0) {
-				NVT_ERR("Failed to select %s pinstate %d\n",
-					PINCTRL_STATE_SUSPEND, ret);
-			}
-		} else {
-			NVT_ERR("Failed to init pinctrl\n");
-		}
+	mutex_lock(&ts->lock);
+#if IS_ENABLED(CONFIG_TOUCHSCREEN_XIAOMI_TOUCHFEATURE)
+	if (ts->palm_sensor_switch)
+		nvt_set_pocket_palm_switch(false);
+	update_palm_sensor_value(0);
+#endif
+	msleep(10);
+	ret = nvt_set_page(ts->mmap->EVENT_BUF_ADDR | EVENT_MAP_HOST_CMD);
+	if (!ret) {
+		buf[1] = gesture ? 0x13 : 0x11;
+		ret = CTP_SPI_WRITE(ts->client, buf, sizeof(buf));
 	}
-	mdelay(10);
+	if (ret < 0) {
+		dev_err(dev, "touch sleep command failed: %d\n", ret);
+		/* A failed gesture command cannot justify retaining panel power. */
+		tp_enable_doubleclick(false);
+	} else if (gesture) {
+		wake_ret = enable_irq_wake(ts->client->irq);
+		if (!wake_ret)
+			ts->irq_wake_enabled = true;
+		else
+			dev_err(dev, "touch IRQ wake enable failed: %d\n", wake_ret);
+		nvt_irq_enable(true);
+	} else if (ts->ts_pinctrl) {
+		ret = pinctrl_select_state(ts->ts_pinctrl, ts->pinctrl_state_suspend);
+		if (ret < 0)
+			dev_err(dev, "touch suspend pinctrl failed: %d\n", ret);
+	}
+	msleep(10);
+	ts->ic_state = NVT_IC_SUSPEND_OUT;
 	mutex_unlock(&ts->lock);
-	/* release all touches */
-#if MT_PROTOCOL_B
+
+	/* Keep the existing MT-B slots, coordinates and key reporting. */
 	for (i = 0; i < ts->max_touch_num; i++) {
 		input_mt_slot(ts->input_dev, i);
-		/*input_report_abs(ts->input_dev, ABS_MT_TOUCH_MAJOR, 0);*/
 		input_report_abs(ts->input_dev, ABS_MT_PRESSURE, 0);
 		input_mt_report_slot_state(ts->input_dev, MT_TOOL_FINGER, 0);
 #if IS_ENABLED(CONFIG_TOUCHSCREEN_XIAOMI_TOUCHFEATURE)
 		last_touch_events_collect(i, 0);
 #endif
 	}
-#endif
 	input_report_key(ts->input_dev, BTN_TOOL_FINGER, 0);
 	input_report_key(ts->input_dev, BTN_TOUCH, 0);
-#if !MT_PROTOCOL_B
-	input_mt_sync(ts->input_dev);
-#endif
 	input_sync(ts->input_dev);
-
+#if IS_ENABLED(CONFIG_TOUCHSCREEN_XIAOMI_TOUCHFEATURE)
+	xiaomi_touch_set_suspend_state(XIAOMI_TOUCH_SUSPEND);
+#endif
 	msleep(50);
-	if (likely(ts->ic_state == NVT_IC_SUSPEND_IN))
-		ts->ic_state = NVT_IC_SUSPEND_OUT;
-	else
-		NVT_ERR("IC state may error,caused by suspend/resume flow, please CHECK!!");
-	NVT_LOG("end\n");
 	pm_relax(dev);
-	return 0;
+	return ret;
 }
 
 /*******************************************************
-Description:
-	Novatek touchscreen driver resume function.
-
-return:
-	Executive outcomes. 0---succeed.
-*******************************************************/
+ * Display resume runs after the panel reset and DSI initialization.
+ *******************************************************/
 static int32_t nvt_ts_resume(struct device *dev)
 {
-	int ret;
-	if (ts->dev_pm_suspend)
-		pm_stay_awake(dev);
-	if (!ts->db_wakeup) {
-		if (ts->ts_pinctrl) {
-			ret = pinctrl_select_state(ts->ts_pinctrl, ts->pinctrl_state_active);
+	int ret = 0, command_ret;
 
-			if (ret < 0) {
-				NVT_ERR("Failed to select %s pinstate %d\n",
-					PINCTRL_STATE_ACTIVE, ret);
-			}
-		} else {
-			NVT_ERR("Failed to init pinctrl\n");
-		}
+	pm_stay_awake(dev);
+	if (READ_ONCE(ts->dev_pm_suspend) &&
+	    !wait_for_completion_timeout(&ts->dev_pm_suspend_completion, msecs_to_jiffies(500))) {
+		pm_relax(dev);
+		return -ETIMEDOUT;
 	}
-	if (bTouchIsAwake) {
-		NVT_LOG("Touch is already resume\n");
-#if NVT_TOUCH_WDT_RECOVERY
-		mutex_lock(&ts->lock);
-		if (nvt_get_dbgfw_status()) {
-			ret = nvt_update_firmware(DEFAULT_DEBUG_FW_NAME);
-		} else {
-			ret = nvt_update_firmware(ts->fw_name);
-		}
-		mutex_unlock(&ts->lock);
-#endif /* #if NVT_TOUCH_WDT_RECOVERY */
-		goto Exit;
-	}
-
-	ts->ic_state = NVT_IC_RESUME_IN;
-
+	/* Never synchronize an IRQ while holding the mutex used by its thread. */
+	nvt_irq_enable(false);
 	mutex_lock(&ts->lock);
-	NVT_LOG("start\n");
-
-	/* please make sure display reset(RESX) sequence and mipi dsi cmds sent before this */
+	if (ts->removing)
+		goto out;
+	if (ts->dev_pm_suspend) {
+		ret = -EAGAIN;
+		goto out;
+	}
+	if (ts->irq_wake_enabled) {
+		disable_irq_wake(ts->client->irq);
+		ts->irq_wake_enabled = false;
+	}
+	if (!ts->db_wakeup && ts->ts_pinctrl) {
+		ret = pinctrl_select_state(ts->ts_pinctrl, ts->pinctrl_state_active);
+		if (ret < 0)
+			goto out;
+	}
+	ts->ic_state = NVT_IC_RESUME_IN;
 #if NVT_TOUCH_SUPPORT_HW_RST
 	gpio_set_value(ts->reset_gpio, 1);
 #endif
+	/* Preserve the firmware choice and host-download path. The successful
+	 * download restores saved game/palm settings under this same mutex.
+	 */
 	if (nvt_get_dbgfw_status()) {
 		ret = nvt_update_firmware(DEFAULT_DEBUG_FW_NAME);
-		if (ret < 0) {
-			NVT_ERR("use built-in fw");
+		if (ret < 0)
 			ret = nvt_update_firmware(ts->fw_name);
-		}
 	} else {
 		ret = nvt_update_firmware(ts->fw_name);
 	}
-	if (ret)
-		NVT_ERR("download firmware failed\n");
-	nvt_check_fw_reset_state(RESET_STATE_REK);
-
-
+	if (ret < 0) {
+		dev_err(dev, "touch resume firmware download failed: %d\n", ret);
+		goto out;
+	}
+	ret = nvt_check_fw_reset_state(RESET_STATE_REK);
+	if (ret < 0)
+		goto out;
+	bTouchIsAwake = 1;
+	ts->ic_state = NVT_IC_RESUME_OUT;
+	if (ts->gesture_command_delayed >= 0) {
+		ts->db_wakeup = ts->gesture_command_delayed;
+		ts->gesture_command_delayed = -1;
+	}
+	tp_enable_doubleclick(ts->db_wakeup);
+	command_ret = nvt_write_ic_command(WRITE_IC_CHARGER_STATE, ts->charger_mode);
+	if (command_ret < 0)
+		dev_err(dev, "touch charger restore failed: %d\n", command_ret);
 	nvt_irq_enable(true);
-
 #if NVT_TOUCH_ESD_PROTECT
 	nvt_esd_check_enable(false);
 	queue_delayed_work(nvt_esd_check_wq, &nvt_esd_check_work,
-			msecs_to_jiffies(NVT_TOUCH_ESD_CHECK_PERIOD));
-#endif /* #if NVT_TOUCH_ESD_PROTECT */
-
-	bTouchIsAwake = 1;
-#if IS_ENABLED(CONFIG_TOUCHSCREEN_XIAOMI_TOUCHFEATURE)
-	NVT_LOG("palm_sensor_switch=%d", ts->palm_sensor_switch);
-	if (ts->palm_sensor_switch) {
-		NVT_LOG("palm sensor on status, switch to on\n");
-		nvt_set_pocket_palm_switch(true);
-	}
+			   msecs_to_jiffies(NVT_TOUCH_ESD_CHECK_PERIOD));
 #endif
+#if IS_ENABLED(CONFIG_TOUCHSCREEN_XIAOMI_TOUCHFEATURE)
+	xiaomi_touch_set_suspend_state(XIAOMI_TOUCH_RESUME);
+#endif
+out:
 	mutex_unlock(&ts->lock);
-	tp_enable_doubleclick(!!ts->db_wakeup);/*if true, dbclick work until next suspend*/
-	if (likely(ts->ic_state == NVT_IC_RESUME_IN))
-		ts->ic_state = NVT_IC_RESUME_OUT;
-	else
-		NVT_ERR("IC state may error,caused by suspend/resume flow, please CHECK!!");
-
-	if (ts->gesture_command_delayed >= 0){
-		ts->db_wakeup = ts->gesture_command_delayed;
-		ts->gesture_command_delayed = -1;
-		NVT_LOG("execute delayed command, set double click wakeup %d\n", ts->db_wakeup);
-		tp_enable_doubleclick(!!ts->db_wakeup);
-	}
-	ret = nvt_write_ic_command(WRITE_IC_CHARGER_STATE, ts->charger_mode);
-	NVT_LOG("write charger mode :%d at resume, result:%d\n", ts->charger_mode, ret);
-Exit:
-	if (ts->dev_pm_suspend)
-		pm_relax(dev);
-	NVT_LOG("end\n");
-
-	return 0;
+	pm_relax(dev);
+	return ret;
 }
-
 
 #ifdef MI_DRM_NOTIFIER
 static int nvt_drm_notifier_callback(struct notifier_block *self, unsigned long event, void *data)
@@ -3449,26 +3310,34 @@ static int nvt_fb_notifier_callback(struct notifier_block *self, unsigned long e
 
 static int nvt_pm_suspend(struct device *dev)
 {
-	if (device_may_wakeup(dev) && ts->db_wakeup) {
-		NVT_LOG("enable touch irq wake\n");
-		enable_irq_wake(ts->client->irq);
-	}
+	mutex_lock(&ts->lock);
 	ts->dev_pm_suspend = true;
 	reinit_completion(&ts->dev_pm_suspend_completion);
-
+	mutex_unlock(&ts->lock);
+	/* IRQ wake is owned by display suspend/resume, exactly once per cycle. */
 	return 0;
 }
 
 static int nvt_pm_resume(struct device *dev)
 {
-	if (device_may_wakeup(dev) && ts->db_wakeup) {
-		NVT_LOG("disable touch irq wake\n");
-		disable_irq_wake(ts->client->irq);
-	}
-	ts->dev_pm_suspend = false;
-	complete(&ts->dev_pm_suspend_completion);
+	int ret = 0;
 
-	return 0;
+	mutex_lock(&ts->lock);
+	ts->dev_pm_suspend = false;
+	if (bTouchIsAwake && !ts->removing) {
+		if (ts->gesture_command_delayed >= 0) {
+			ts->db_wakeup = ts->gesture_command_delayed;
+			ts->gesture_command_delayed = -1;
+			tp_enable_doubleclick(ts->db_wakeup);
+		}
+#if IS_ENABLED(CONFIG_TOUCHSCREEN_XIAOMI_TOUCHFEATURE)
+		if (ts->touchfeature_fw_ready)
+			ret = nvt_touchfeature_restore_locked();
+#endif
+	}
+	complete_all(&ts->dev_pm_suspend_completion);
+	mutex_unlock(&ts->lock);
+	return ret;
 }
 
 static const struct dev_pm_ops nvt_dev_pm_ops = {

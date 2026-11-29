@@ -1,0 +1,9 @@
+# SPDX-License-Identifier: GPL-2.0-only
+config TOUCHSCREEN_XIAOMI_TOUCHFEATURE
+	tristate "Xiaomi TouchFeature vendor HAL interface"
+	depends on INPUT_TOUCHSCREEN && OF && PROC_FS
+	help
+	  Provide /dev/xiaomi-touch and /sys/class/touch/touch_dev with the
+	  Xiaomi vendor HAL ioctl and sensor ABI, plus the shared gesture state
+	  used by the NT36672C touchscreen and the Xaga l16 display panels.
+	  Build and load this module before the controller and the panels.

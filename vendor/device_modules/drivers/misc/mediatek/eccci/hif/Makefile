@@ -23,9 +23,20 @@ ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/base/power/mt6873
 ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/base/power/include
 #ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/include/
 
-# ccci_ccif.ko
-# ccci_dpmaif.ko
-# ccci_cldma.ko
+# Match the DPMAIF local define and object list in this tree's BUILD.bazel.
+ccflags-y += -DRX_PAGE_POOL
+
+# MT6895 uses CCIF control and DPMAIF v3 data paths (selected at probe).
+obj-$(CONFIG_MTK_ECCCI_DRIVER) += ccci_ccif.o ccci_dpmaif.o
+ccci_ccif-y := ccci_hif_ccif.o ccci_ringbuf.o
+ccci_dpmaif-y := ccci_dpmaif_com.o ccci_dpmaif_drv_com.o \
+	ccci_dpmaif_drv_v1.o ccci_dpmaif_drv_v2.o ccci_dpmaif_drv_v3.o \
+	ccci_dpmaif_bat.o ccci_dpmaif_debug.o ccci_dpmaif_page_pool.o \
+	ccci_dpmaif_resv_mem.o ccci_dpmaif_v1_6789.o net_pool.o net_speed.o \
+	md_spd_dvfs_fn.o md_spd_dvfs_method.o
+
+obj-$(CONFIG_MTK_ECCCI_CLDMA) += ccci_cldma.o
+ccci_cldma-y := ccci_hif_cldma.o ccci_cldma_plat.o
 
 endif
 

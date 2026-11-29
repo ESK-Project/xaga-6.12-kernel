@@ -950,6 +950,7 @@ config DRM_PANEL_ALPHA_JDI_NT36672E_VDO_60HZ_FRAMERATEV5
 # XAGA-PORT: xaga 面板与屏 bias（从 5.10 baseline 移植）
 config DRM_PANEL_L16_42_02_0A_DSC_VDO
 	tristate "L16 42 02 0A DSC VDO panel"
+	depends on TOUCHSCREEN_XIAOMI_TOUCHFEATURE
 	depends on OF
 	depends on DRM_MIPI_DSI
 	depends on BACKLIGHT_CLASS_DEVICE
@@ -960,6 +961,7 @@ config DRM_PANEL_L16_42_02_0A_DSC_VDO
 
 config DRM_PANEL_L16_36_02_0B_DSC_VDO
 	tristate "L16 36 02 0B DSC VDO panel"
+	depends on TOUCHSCREEN_XIAOMI_TOUCHFEATURE
 	depends on OF
 	depends on DRM_MIPI_DSI
 	depends on BACKLIGHT_CLASS_DEVICE

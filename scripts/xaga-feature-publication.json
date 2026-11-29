@@ -1,0 +1,804 @@
+{
+  "schema_version": 1,
+  "ready": true,
+  "description": "Final frozen 51-source selective feature publication; includes real battery provider required by speaker amp.",
+  "baseline": {
+    "vendor_boot": "artifacts/xaga-cold-recovery-keypad-6a8485f6c-20261129/vendor_boot.img",
+    "vendor_boot_sha256": "afdc698adc6807d30c18ee02cd5841bad31ad291a9a07603461b731675c253eb",
+    "vendor_dlkm": "artifacts/xaga-full-6a8485f6c-20261129T025825Z/vendor_dlkm.img",
+    "vendor_dlkm_sha256": "2564f02dc5ddbdafa5b00f4dae8f890d0a1d02ac608e5320d22e297f809edaa7"
+  },
+  "kernel": {
+    "symvers": "kernel-src/out/Module.symvers",
+    "release_file": "kernel-src/out/include/config/kernel.release",
+    "config": "kernel-src/out/.config",
+    "image": "kernel-src/out/arch/arm64/boot/Image"
+  },
+  "source_dirs": [],
+  "modules": [
+    {
+      "name": "pmic_lbat_service",
+      "source": "kernel-src/vendor/device_modules/drivers/misc/mediatek/power_throttling/pmic_lbat_service.ko",
+      "sha256": "645066f4773f5a64b2e63164166a260bfbfe2617fa64264936f598cc69f15887",
+      "stage": "preserve",
+      "group": "wireless",
+      "freeze_status": "frozen_strict"
+    },
+    {
+      "name": "pmic_lvsys_notify",
+      "source": "kernel-src/vendor/device_modules/drivers/misc/mediatek/power_throttling/pmic_lvsys_notify.ko",
+      "sha256": "05085834b63972f12685f6dc380e14547ff327eb9f37306385bb777fa6068430",
+      "stage": "stage2",
+      "group": "wireless",
+      "freeze_status": "frozen_strict"
+    },
+    {
+      "name": "mtk_low_battery_throttling",
+      "source": "kernel-src/vendor/device_modules/drivers/misc/mediatek/power_throttling/mtk_low_battery_throttling.ko",
+      "sha256": "78847af5c13d26d30a6abb47e99fbc2f337271e784eb4326ce211956d345be37",
+      "stage": "stage2",
+      "group": "wireless",
+      "freeze_status": "frozen_strict"
+    },
+    {
+      "name": "connadp",
+      "source": "kernel-src/vendor/device_modules/drivers/misc/mediatek/connectivity/connadp.ko",
+      "sha256": "f13fcf17f1a7f8cbbd3e1bb874847fa73768abf120180a769e716efeff99268f",
+      "stage": "stage2",
+      "group": "wireless",
+      "freeze_status": "frozen_strict"
+    },
+    {
+      "name": "connfem",
+      "source": "kernel-src/vendor/mediatek/kernel_modules/connectivity/connfem/connfem.ko",
+      "sha256": "2fe1de2ea6d0a584c95490ccea30b2022903713e2babe46c2861dd55c0c66f59",
+      "stage": "stage2",
+      "group": "wireless",
+      "freeze_status": "frozen_strict"
+    },
+    {
+      "name": "conninfra",
+      "source": "kernel-src/vendor/mediatek/kernel_modules/connectivity/conninfra/conninfra.ko",
+      "sha256": "c588914282c8bc4aef8f92affc512dafbf67a4440de4be5a3ae307df902e49b2",
+      "stage": "stage2",
+      "group": "wireless",
+      "freeze_status": "frozen_strict"
+    },
+    {
+      "name": "btif_drv",
+      "source": "kernel-src/vendor/device_modules/drivers/misc/mediatek/btif/common/btif_drv.ko",
+      "sha256": "54bba5d3ac222138b9c7e59aa75efe59ec43faf6fc38780e8d38ff54b6a52be6",
+      "stage": "preserve",
+      "group": "wireless",
+      "freeze_status": "frozen_strict"
+    },
+    {
+      "name": "mddp",
+      "source": "kernel-src/vendor/device_modules/drivers/misc/mediatek/mddp/mddp.ko",
+      "sha256": "e2cd08d28cdf2b0d0a37e4d590e8cc4a9b38c29907de8055f6520b98662ac57c",
+      "stage": "stage2",
+      "group": "wireless",
+      "freeze_status": "frozen_strict"
+    },
+    {
+      "name": "wlan_page_pool",
+      "source": "kernel-src/vendor/mediatek/kernel_modules/connectivity/wlan/adaptor/wlan_page_pool/wlan_page_pool.ko",
+      "sha256": "4a744ed8699d59fa96f48e83c101bdcd8be7f5f06d8c50538fbd38d0aa95d56f",
+      "stage": "stage2",
+      "group": "wireless",
+      "freeze_status": "frozen_strict"
+    },
+    {
+      "name": "wmt_chrdev_wifi_connac2",
+      "source": "kernel-src/vendor/mediatek/kernel_modules/connectivity/wlan/adaptor/build/connac2x/wmt_chrdev_wifi_connac2.ko",
+      "sha256": "05e218f9f9d165a324c9eefd31eeec56fb4427854db5425bd4b16e0f72ab9751",
+      "stage": "stage2",
+      "group": "wireless",
+      "freeze_status": "frozen_strict"
+    },
+    {
+      "name": "wlan_drv_gen4m_6895",
+      "source": "kernel-src/vendor/mediatek/kernel_modules/connectivity/wlan/core/gen4m/wlan_drv_gen4m_6895.ko",
+      "sha256": "7210580c01799ec4e60bc91b9040623d17fb07f124474aef2db418b2ca7dd6b8",
+      "stage": "stage2",
+      "group": "wireless",
+      "freeze_status": "frozen_strict"
+    },
+    {
+      "name": "bt_drv_6895",
+      "source": "kernel-src/vendor/mediatek/kernel_modules/connectivity/bt/mt66xx/6895/bt_drv_6895.ko",
+      "sha256": "c76d3aec00aacc83a599561260ebaeed6bf6630005be7c31ea2c591c87569545",
+      "stage": "stage2",
+      "group": "wireless",
+      "freeze_status": "frozen_strict"
+    },
+    {
+      "name": "rps_perf",
+      "source": "kernel-src/vendor/device_modules/drivers/misc/mediatek/rps/rps_perf.ko",
+      "sha256": "5f9026621a426c964f6b564379406d98bcea78b43ed55c119ca50caa63746237",
+      "stage": "preserve",
+      "group": "modem_gps",
+      "freeze_status": "frozen_strict"
+    },
+    {
+      "name": "ccmni",
+      "source": "kernel-src/vendor/device_modules/drivers/misc/mediatek/ccmni/ccmni.ko",
+      "sha256": "005536c54f41ed5aeca276d8767ac555a99348bbc9700d442b5253604702c7b6",
+      "stage": "stage2",
+      "group": "modem_gps",
+      "freeze_status": "frozen_strict"
+    },
+    {
+      "name": "ccci_util_lib",
+      "source": "kernel-src/vendor/device_modules/drivers/misc/mediatek/ccci_util/ccci_util_lib.ko",
+      "sha256": "acb622f34b1318b2f29923082adabb90a2d8a3ffe7e03955eb911ee94c363835",
+      "stage": "stage2",
+      "group": "modem_gps",
+      "freeze_status": "frozen_strict"
+    },
+    {
+      "name": "mtk_mdpm",
+      "source": "kernel-src/vendor/device_modules/drivers/misc/mediatek/mdpm/mtk_mdpm.ko",
+      "sha256": "537ef3ef2e10a89ec2a5ecd90e6eee2a966aa725b7e169ddfd03af31e9ce4049",
+      "stage": "preserve",
+      "group": "modem_gps",
+      "freeze_status": "frozen_strict"
+    },
+    {
+      "name": "emi",
+      "source": "kernel-src/vendor/device_modules/drivers/memory/mediatek/emi.ko",
+      "sha256": "621cd814408acf1b5576e266070674066aa365c6b34a097133e267c562b49bb5",
+      "stage": "preserve",
+      "group": "modem_gps",
+      "freeze_status": "frozen_strict"
+    },
+    {
+      "name": "emi-mpu",
+      "source": "kernel-src/vendor/device_modules/drivers/memory/mediatek/emi-mpu.ko",
+      "sha256": "2206474d8643d9a4a1c5a3a3ea953d56441d3458a0424d9c50727a6ae6b661b8",
+      "stage": "preserve",
+      "group": "modem_gps",
+      "freeze_status": "frozen_strict"
+    },
+    {
+      "name": "smpu",
+      "source": "kernel-src/vendor/device_modules/drivers/memory/mediatek/smpu.ko",
+      "sha256": "60523885859f4793284f91b442646364b2827949299cd0498f306ab44af1a6f2",
+      "stage": "stage2",
+      "group": "modem_gps",
+      "freeze_status": "frozen_strict"
+    },
+    {
+      "name": "ccci_md_all",
+      "source": "kernel-src/vendor/device_modules/drivers/misc/mediatek/eccci/ccci_md_all.ko",
+      "sha256": "c7c7c0ebae8dc5aa2e89f1a40ced3c5c97cd93a0bf1fbc4b02a0ddcae6428024",
+      "stage": "stage2",
+      "group": "modem_gps",
+      "freeze_status": "frozen_strict"
+    },
+    {
+      "name": "ccci_auxadc",
+      "source": "kernel-src/vendor/device_modules/drivers/misc/mediatek/eccci/ccci_auxadc.ko",
+      "sha256": "5b624a6c2cb6a88c5e414d85c05587ed9370ee9fab48be0e0c7a02d9a70cfcfb",
+      "stage": "stage2",
+      "group": "modem_gps",
+      "freeze_status": "frozen_strict"
+    },
+    {
+      "name": "ccci_fsm_scp",
+      "source": "kernel-src/vendor/device_modules/drivers/misc/mediatek/eccci/fsm/ccci_fsm_scp.ko",
+      "sha256": "18483e518924dbd00add77f2d9f3df016d83d4536693e9b5d3d3aefa2544b859",
+      "stage": "stage2",
+      "group": "modem_gps",
+      "freeze_status": "frozen_strict"
+    },
+    {
+      "name": "ccci_ccif",
+      "source": "kernel-src/vendor/device_modules/drivers/misc/mediatek/eccci/hif/ccci_ccif.ko",
+      "sha256": "af0cb3cda270aa89b53c5486d03192edf5fcf3b0f2c438c7ba24484390ddd1f3",
+      "stage": "stage2",
+      "group": "modem_gps",
+      "freeze_status": "frozen_strict"
+    },
+    {
+      "name": "ccci_dpmaif",
+      "source": "kernel-src/vendor/device_modules/drivers/misc/mediatek/eccci/hif/ccci_dpmaif.ko",
+      "sha256": "8dac704d55c66382ec061c07dabc88a37693fa6607b1086c9c6a9f5ebd4608a5",
+      "stage": "stage2",
+      "group": "modem_gps",
+      "freeze_status": "frozen_strict"
+    },
+    {
+      "name": "ccci_cldma",
+      "source": "kernel-src/vendor/device_modules/drivers/misc/mediatek/eccci/hif/ccci_cldma.ko",
+      "sha256": "fbf509aa8dd53cd005754bcbc8c2064551d2fc5c35b14da6d6f3f3a399076cda",
+      "stage": "stage2",
+      "group": "modem_gps",
+      "freeze_status": "frozen_strict"
+    },
+    {
+      "name": "connscp",
+      "source": "kernel-src/vendor/device_modules/drivers/misc/mediatek/conn_scp/connscp.ko",
+      "sha256": "5f67083478deb980337715c0330bc100c476d98793900e5fd435896771f32de7",
+      "stage": "stage2",
+      "group": "modem_gps",
+      "freeze_status": "frozen_strict"
+    },
+    {
+      "name": "gps_pwr",
+      "source": "kernel-src/vendor/mediatek/kernel_modules/connectivity/gps/gps_pwr/gps_pwr.ko",
+      "sha256": "c57eda2855bd7573dc9520fc86441a5afcb5ed0b4ac93ea1a9bb622e8ec2dd55",
+      "stage": "stage2",
+      "group": "modem_gps",
+      "freeze_status": "frozen_strict"
+    },
+    {
+      "name": "gps_scp",
+      "source": "kernel-src/vendor/mediatek/kernel_modules/connectivity/gps/gps_scp/gps_scp.ko",
+      "sha256": "c19711d90cc230b8793eda2ba94005fad6c8a29c4908ac6ddef0780c60cbc647",
+      "stage": "stage2",
+      "group": "modem_gps",
+      "freeze_status": "frozen_strict"
+    },
+    {
+      "name": "gps_drv_dl_v050",
+      "source": "kernel-src/vendor/mediatek/kernel_modules/connectivity/gps/data_link/plat/v050/gps_drv_dl_v050.ko",
+      "sha256": "eb604411f77e2012e3c2db5640d561262c3a458e7e8d69ccf64d35f86b1a3b07",
+      "stage": "stage2",
+      "group": "modem_gps",
+      "freeze_status": "frozen_strict"
+    },
+    {
+      "name": "adsp",
+      "source": "kernel-src/vendor/device_modules/drivers/misc/mediatek/adsp/adsp.ko",
+      "stage": "preserve",
+      "group": "adsp",
+      "freeze_status": "frozen_strict",
+      "sha256": "8e89cb2b4e35d57f257e20d97cf1ece3772531a0fb0977b14eedea8207b9e0cd",
+      "strict_label": "diagnostics/xaga-feature-repair/adsp-native-irq-strict-1.json"
+    },
+    {
+      "name": "adsp-v2",
+      "source": "kernel-src/vendor/device_modules/drivers/misc/mediatek/adsp/v2/adsp-v2.ko",
+      "stage": "preserve",
+      "group": "adsp",
+      "freeze_status": "frozen_strict",
+      "sha256": "c8ef57e35765538278446042de21f5598f77a0952018e878e32f4529640c5779",
+      "strict_label": "diagnostics/xaga-feature-repair/adsp-native-irq-strict-1.json"
+    },
+    {
+      "name": "audio_ipi",
+      "source": "kernel-src/vendor/device_modules/drivers/misc/mediatek/audio_ipi/audio_ipi.ko",
+      "stage": "stage2",
+      "group": "audio_upper",
+      "freeze_status": "frozen_strict",
+      "sha256": "c7d33c6e8999ad111e35957d02d71240498f742512c3bd168497fc04e09cb54a",
+      "strict_label": "audio-integration-ipi-strict-final-2"
+    },
+    {
+      "name": "snd-soc-mtk-common",
+      "source": "kernel-src/vendor/device_modules/sound/soc/mediatek/common/snd-soc-mtk-common.ko",
+      "stage": "stage2",
+      "group": "audio_upper",
+      "freeze_status": "frozen_strict",
+      "sha256": "e5d14c41bfc2cc0513e4f24af87161156534d02f06c6e683f9cc9c57bbf88794",
+      "strict_label": "audio-integration-mediatek-strict-final"
+    },
+    {
+      "name": "mtk-afe-external",
+      "source": "kernel-src/vendor/device_modules/sound/soc/mediatek/common/mtk-afe-external.ko",
+      "stage": "preserve",
+      "group": "audio_upper",
+      "freeze_status": "frozen_strict",
+      "sha256": "bae6545cbe769afdb00533642c5fb13537c85cfaf0e528f1321247bf05cf580f",
+      "strict_label": "audio-integration-mediatek-strict-final"
+    },
+    {
+      "name": "mtk-sp-spk-amp",
+      "source": "kernel-src/vendor/device_modules/sound/soc/mediatek/common/mtk-sp-spk-amp.ko",
+      "stage": "stage2",
+      "group": "audio_upper",
+      "freeze_status": "frozen_strict",
+      "sha256": "48c66b2cbfd1dcff990f9724326ce8ecfd993748c74d21661b3705461b93119a",
+      "strict_label": "audio-integration-mediatek-strict-final"
+    },
+    {
+      "name": "snd-soc-mt6895-afe",
+      "source": "kernel-src/vendor/device_modules/sound/soc/mediatek/mt6895/snd-soc-mt6895-afe.ko",
+      "stage": "stage2",
+      "group": "audio_upper",
+      "freeze_status": "frozen_strict",
+      "sha256": "49f7554661300a72e22657b3b18760e1a6fb3dd2b9842f0587c33dad637bcb5a",
+      "strict_label": "audio-integration-mediatek-strict-final"
+    },
+    {
+      "name": "mt6895-mt6368",
+      "source": "kernel-src/vendor/device_modules/sound/soc/mediatek/mt6895/mt6895-mt6368.ko",
+      "stage": "stage2",
+      "group": "audio_upper",
+      "freeze_status": "frozen_strict",
+      "sha256": "c0096c54192db577e119e53da9e8812b51bd23d3c382aa4d0da00d1504d34ce9",
+      "strict_label": "audio-integration-mediatek-strict-final"
+    },
+    {
+      "name": "mtk-scp-vow",
+      "source": "kernel-src/vendor/device_modules/sound/soc/mediatek/vow/mtk-scp-vow.ko",
+      "stage": "stage2",
+      "group": "audio_upper",
+      "freeze_status": "frozen_strict",
+      "sha256": "34d5a31f325b5e6998c263ec9263ddb7b23306dd1fd236638c00650dd12d38f7",
+      "strict_label": "audio-integration-mediatek-strict-final"
+    },
+    {
+      "name": "snd-soc-audiodsp-common",
+      "source": "kernel-src/vendor/device_modules/sound/soc/mediatek/audio_dsp/snd-soc-audiodsp-common.ko",
+      "stage": "stage2",
+      "group": "audio_upper",
+      "freeze_status": "frozen_strict",
+      "sha256": "9f0ce8f928dede585eb42710c69542863abbf7d81f2ef3bbda7acdd54cdc37df",
+      "strict_label": "audio-integration-mediatek-strict-final"
+    },
+    {
+      "name": "mtk-soc-offload-common",
+      "source": "kernel-src/vendor/device_modules/sound/soc/mediatek/audio_dsp/mtk-soc-offload-common.ko",
+      "stage": "stage2",
+      "group": "audio_upper",
+      "freeze_status": "frozen_strict",
+      "sha256": "afe9feefd69aebf35f5ebe4250131b7372f3f6e19c465d0a6e309f85b5e2c053",
+      "strict_label": "audio-integration-mediatek-strict-final"
+    },
+    {
+      "name": "mtk-scp-ultra",
+      "source": "kernel-src/vendor/device_modules/sound/soc/mediatek/ultrasound/ultra_common/mtk-scp-ultra.ko",
+      "stage": "stage2",
+      "group": "audio_upper",
+      "freeze_status": "frozen_strict",
+      "sha256": "9c0734428dcda361b0d5354a28cda460b449ad5335504f8193dc09ea332c63f8",
+      "strict_label": "audio-integration-mediatek-strict-final"
+    },
+    {
+      "name": "snd-soc-mtk-scp-ultra",
+      "source": "kernel-src/vendor/device_modules/sound/soc/mediatek/ultrasound/ultra_scp/snd-soc-mtk-scp-ultra.ko",
+      "stage": "stage2",
+      "group": "audio_upper",
+      "freeze_status": "frozen_strict",
+      "sha256": "b53922a2098eee01755b29497bf9642c02be2722f156b42a13398c02f3e2b41d",
+      "strict_label": "audio-integration-mediatek-strict-final"
+    },
+    {
+      "name": "snd-soc-mt6368",
+      "source": "kernel-src/vendor/device_modules/sound/soc/codecs/snd-soc-mt6368.ko",
+      "stage": "stage2",
+      "group": "audio_upper",
+      "freeze_status": "frozen_strict",
+      "sha256": "74f2eff257d8d5ff9f44fd464245157f64d5261698b454ea3082e56bcdaab2ed",
+      "strict_label": "audio-integration-codecs-strict-final"
+    },
+    {
+      "name": "mt6368-accdet",
+      "source": "kernel-src/vendor/device_modules/sound/soc/codecs/mt6368-accdet.ko",
+      "stage": "stage2",
+      "group": "audio_upper",
+      "freeze_status": "frozen_strict",
+      "sha256": "b0190c4a65c9e7d37fe8afbacb52dee4b522778607788b96a963ec1e01ff3ee5",
+      "strict_label": "audio-integration-codecs-strict-final"
+    },
+    {
+      "name": "snd-soc-tfa98xx",
+      "source": "kernel-src/vendor/device_modules/sound/soc/codecs/tfa98xx/snd-soc-tfa98xx.ko",
+      "stage": "stage2",
+      "group": "audio_upper",
+      "freeze_status": "frozen_strict",
+      "sha256": "dc82ff54f8e319a5ed37af5f3cceb0a9ae72963119e7d68ecda50d85b80c758c",
+      "strict_label": "audio-integration-codecs-strict-final"
+    },
+    {
+      "name": "xiaomi_touch",
+      "source": "kernel-src/vendor/device_modules/drivers/input/touchscreen/xiaomi/xiaomi_touch.ko",
+      "sha256": "5472dcb63cc8d32d3f935a150f2f15698735dae3b60d42af119ff404723a6fc9",
+      "stage": "stage1",
+      "recovery": true,
+      "group": "touch",
+      "freeze_status": "frozen_strict"
+    },
+    {
+      "name": "nt36672c",
+      "source": "kernel-src/vendor/device_modules/drivers/input/touchscreen/NT36672C/nt36672c.ko",
+      "sha256": "0562db3a7dba01d182eab615a3c424cd87c733d5d1643a5a4c70e5e1f99c2324",
+      "stage": "stage1",
+      "recovery": true,
+      "group": "touch",
+      "freeze_status": "frozen_strict"
+    },
+    {
+      "name": "panel-l16-36-02-0b-dsc-vdo",
+      "source": "kernel-src/vendor/device_modules/drivers/gpu/drm/panel/panel-l16-36-02-0b-dsc-vdo.ko",
+      "sha256": "acb37b7b7aad9edd0c95850c139e4e387c2ae0a60dbf15b6a1e6d88a3cdd6781",
+      "stage": "stage1",
+      "recovery": true,
+      "group": "touch",
+      "freeze_status": "frozen_strict"
+    },
+    {
+      "name": "panel-l16-42-02-0a-dsc-vdo",
+      "source": "kernel-src/vendor/device_modules/drivers/gpu/drm/panel/panel-l16-42-02-0a-dsc-vdo.ko",
+      "sha256": "c5573ffbf92840636e876624d209ecc966d73705ddad5ee7ce0a429f27e9734c",
+      "stage": "stage1",
+      "recovery": true,
+      "group": "touch",
+      "freeze_status": "frozen_strict"
+    },
+    {
+      "name": "mtk-vow",
+      "source": "kernel-src/vendor/device_modules/drivers/misc/mediatek/vow/ver02/mtk-vow.ko",
+      "sha256": "c3d5b2571bf4a3de55b62b901e38833bc77bb94f48f76359d5dc11e0c6ed5168",
+      "stage": "stage2",
+      "group": "native_vow",
+      "freeze_status": "frozen_strict",
+      "strict_label": "diagnostics/xaga-feature-repair/adsp-vow-native-strict-3.json"
+    },
+    {
+      "name": "mtk_bp_thl",
+      "source": "kernel-src/vendor/device_modules/drivers/misc/mediatek/power_throttling/mtk_bp_thl.ko",
+      "sha256": "6134b72b2783248a90751f2d34324fff79d9fe78c16d0c0cf3ae41ceb054a8bc",
+      "stage": "stage2",
+      "group": "audio_dependency",
+      "freeze_status": "frozen_strict",
+      "strict_label": "diagnostics/xaga-feature-repair/wireless-power-final-02.json"
+    }
+  ],
+  "module_aliases": [
+    {
+      "alias": "wmt_chrdev_wifi.ko",
+      "target": "wmt_chrdev_wifi_connac2.ko",
+      "stage": "stage2"
+    }
+  ],
+  "first_stage": {
+    "android": [
+      "xiaomi_touch",
+      "nt36672c",
+      "panel-l16-36-02-0b-dsc-vdo",
+      "panel-l16-42-02-0a-dsc-vdo"
+    ],
+    "recovery": [
+      "xiaomi_touch",
+      "nt36672c",
+      "panel-l16-36-02-0b-dsc-vdo",
+      "panel-l16-42-02-0a-dsc-vdo"
+    ]
+  },
+  "required": {
+    "stage1_android": [
+      "mtk-kpd",
+      "nt36672c",
+      "panel-l16-36-02-0b-dsc-vdo",
+      "panel-l16-42-02-0a-dsc-vdo",
+      "mediatek-drm",
+      "rtc-mt6685",
+      "xiaomi_touch",
+      "pmic_lbat_service",
+      "mtk_mdpm",
+      "emi",
+      "emi-mpu",
+      "mtk-afe-external"
+    ],
+    "stage1_recovery": [
+      "mtk-kpd",
+      "nt36672c",
+      "panel-l16-36-02-0b-dsc-vdo",
+      "panel-l16-42-02-0a-dsc-vdo",
+      "mediatek-drm",
+      "rtc-mt6685",
+      "xiaomi_touch",
+      "pmic_lbat_service",
+      "emi",
+      "emi-mpu",
+      "mtk-afe-external"
+    ],
+    "stage2": [
+      "pmic_lvsys_notify",
+      "mtk_low_battery_throttling",
+      "connadp",
+      "connfem",
+      "conninfra",
+      "btif_drv",
+      "mddp",
+      "wlan_page_pool",
+      "wmt_chrdev_wifi_connac2",
+      "wlan_drv_gen4m_6895",
+      "bt_drv_6895",
+      "rps_perf",
+      "ccmni",
+      "ccci_util_lib",
+      "smpu",
+      "ccci_md_all",
+      "ccci_auxadc",
+      "ccci_fsm_scp",
+      "ccci_ccif",
+      "ccci_dpmaif",
+      "ccci_cldma",
+      "connscp",
+      "gps_pwr",
+      "gps_scp",
+      "gps_drv_dl_v050",
+      "adsp",
+      "adsp-v2",
+      "audio_ipi",
+      "snd-soc-mtk-common",
+      "mtk-sp-spk-amp",
+      "snd-soc-mt6895-afe",
+      "mt6895-mt6368",
+      "mtk-scp-vow",
+      "snd-soc-audiodsp-common",
+      "mtk-soc-offload-common",
+      "mtk-scp-ultra",
+      "snd-soc-mtk-scp-ultra",
+      "snd-soc-mt6368",
+      "mt6368-accdet",
+      "snd-soc-tfa98xx",
+      "mtk-vow",
+      "mtk_bp_thl"
+    ],
+    "replaced": [
+      "pmic_lbat_service",
+      "btif_drv",
+      "rps_perf",
+      "mtk_mdpm",
+      "emi",
+      "emi-mpu",
+      "adsp",
+      "adsp-v2",
+      "mtk-afe-external",
+      "nt36672c",
+      "panel-l16-36-02-0b-dsc-vdo",
+      "panel-l16-42-02-0a-dsc-vdo"
+    ]
+  },
+  "order_constraints": [
+    [
+      "pmic_lbat_service",
+      "pmic_lvsys_notify"
+    ],
+    [
+      "pmic_lvsys_notify",
+      "mtk_low_battery_throttling"
+    ],
+    [
+      "mtk_low_battery_throttling",
+      "connadp"
+    ],
+    [
+      "connadp",
+      "connfem"
+    ],
+    [
+      "connfem",
+      "conninfra"
+    ],
+    [
+      "conninfra",
+      "btif_drv"
+    ],
+    [
+      "btif_drv",
+      "mddp"
+    ],
+    [
+      "mddp",
+      "wlan_page_pool"
+    ],
+    [
+      "wlan_page_pool",
+      "wmt_chrdev_wifi_connac2"
+    ],
+    [
+      "wmt_chrdev_wifi_connac2",
+      "wlan_drv_gen4m_6895"
+    ],
+    [
+      "wlan_drv_gen4m_6895",
+      "bt_drv_6895"
+    ],
+    [
+      "adsp",
+      "adsp-v2"
+    ],
+    [
+      "xiaomi_touch",
+      "nt36672c"
+    ],
+    [
+      "xiaomi_touch",
+      "panel-l16-36-02-0b-dsc-vdo"
+    ],
+    [
+      "xiaomi_touch",
+      "panel-l16-42-02-0a-dsc-vdo"
+    ],
+    [
+      "audio_ipi",
+      "mt6368-accdet"
+    ],
+    [
+      "mt6368-accdet",
+      "mtk-sp-spk-amp"
+    ],
+    [
+      "mtk-sp-spk-amp",
+      "mtk-scp-ultra"
+    ],
+    [
+      "mtk-scp-ultra",
+      "mtk-scp-vow"
+    ],
+    [
+      "mtk-scp-vow",
+      "snd-soc-audiodsp-common"
+    ],
+    [
+      "snd-soc-audiodsp-common",
+      "snd-soc-mt6368"
+    ],
+    [
+      "snd-soc-mt6368",
+      "mtk-soc-offload-common"
+    ],
+    [
+      "mtk-soc-offload-common",
+      "snd-soc-mtk-common"
+    ],
+    [
+      "snd-soc-mtk-common",
+      "snd-soc-mtk-scp-ultra"
+    ],
+    [
+      "snd-soc-mtk-scp-ultra",
+      "snd-soc-tfa98xx"
+    ],
+    [
+      "snd-soc-tfa98xx",
+      "snd-soc-mt6895-afe"
+    ],
+    [
+      "snd-soc-mt6895-afe",
+      "mt6895-mt6368"
+    ],
+    [
+      "mtk-vow",
+      "mtk-scp-vow"
+    ],
+    [
+      "mtk_bp_thl",
+      "mtk-sp-spk-amp"
+    ]
+  ],
+  "ramdisk_files": [],
+  "boot": {
+    "template": "artifacts/xaga-full-6a8485f6c-20261129T025825Z/boot.img",
+    "template_sha256": "6777cc7fb87963c8a5aa5b091c0fa256ad3ecfe5af7335ad7b2e16b9a2bfd40f",
+    "image": "kernel-src/out/arch/arm64/boot/Image",
+    "image_sha256": "33717f8ab19f93d4ba758050f4c4faf2dc5c7e4cb3252b25e1079eb328f38483"
+  },
+  "dtbo_reference": {
+    "path": "artifacts/xaga-full-6a8485f6c-20261129T025825Z/dtbo.img",
+    "sha256": "8e8503cd2cdd8d7c7915e8cb7f36a796ad994e1ede39b9a0d922657f45ef6296"
+  },
+  "baseline_required": {
+    "stage1_android": [
+      "mtk-kpd",
+      "nt36672c",
+      "panel-l16-36-02-0b-dsc-vdo",
+      "panel-l16-42-02-0a-dsc-vdo",
+      "mediatek-drm",
+      "rtc-mt6685"
+    ],
+    "stage1_recovery": [
+      "mtk-kpd",
+      "nt36672c",
+      "panel-l16-36-02-0b-dsc-vdo",
+      "panel-l16-42-02-0a-dsc-vdo",
+      "mediatek-drm",
+      "rtc-mt6685"
+    ],
+    "stage2": []
+  },
+  "firmware_policy": {
+    "kernel_search_path": "/vendor/firmware",
+    "firmware_modified_or_redistributed": false,
+    "lead_existing_inventory": [
+      "conninfra.cfg",
+      "wifi.cfg",
+      "BT_FW.cfg",
+      "WIFI_RAM_CODE_soc7_0_1{b,b_t,c}_1.bin",
+      "soc7_0_ram_{bt,mcu,wmmcu} flavor/ECO instances",
+      "tfa98xx.cnt"
+    ],
+    "selected_flavor_verified": false,
+    "dsp_gps_startup_verified": false,
+    "evidence_scope": "Lead existing device inventory proves file presence only; no new device commands"
+  },
+  "source_groups": {
+    "wireless": {
+      "manifest": "diagnostics/xaga-feature-repair/wireless/publication-manifest.json",
+      "module_count": 12,
+      "reported_ready": true
+    },
+    "modem_gps": {
+      "manifest": "diagnostics/xaga-feature-repair/modem-gps/audit.json",
+      "module_count": 17,
+      "reported_ready": true,
+      "errors": []
+    },
+    "audio": {
+      "manifest": "diagnostics/xaga-feature-repair/audio-integration/publication-ready.json",
+      "module_count": 14,
+      "reported_ready": true,
+      "strict_builds": [
+        {
+          "label": "audio-integration-ipi-strict-final-2",
+          "exit_code": 0,
+          "record": "diagnostics/xaga-feature-repair/audio-integration-ipi-strict-final-2.json",
+          "C_warning_tokens": 0
+        },
+        {
+          "label": "audio-integration-mediatek-strict-final",
+          "exit_code": 0,
+          "record": "diagnostics/xaga-feature-repair/audio-integration-mediatek-strict-final.json",
+          "C_warning_tokens": 3
+        },
+        {
+          "label": "audio-integration-codecs-strict-final",
+          "exit_code": 0,
+          "record": "diagnostics/xaga-feature-repair/audio-integration-codecs-strict-final.json",
+          "C_warning_tokens": 0
+        }
+      ]
+    },
+    "touch": {
+      "manifest": "diagnostics/xaga-feature-repair/touch-publication-ready.json",
+      "module_count": 4,
+      "reported_ready": true
+    },
+    "adsp": {
+      "manifest": "diagnostics/xaga-feature-repair/adsp/publication-ready.json",
+      "module_count": 2,
+      "reported_ready": true,
+      "strict_build": "diagnostics/xaga-feature-repair/adsp-native-irq-strict-1.json"
+    },
+    "native_vow": {
+      "manifest": "diagnostics/xaga-feature-repair/adsp/publication-ready.json",
+      "module_count": 1,
+      "reported_ready": true,
+      "strict_build": "diagnostics/xaga-feature-repair/adsp-vow-native-strict-3.json"
+    },
+    "audio_dependency": {
+      "manifest": "diagnostics/xaga-feature-repair/audio-integration/publication-ready.json",
+      "strict_build": "diagnostics/xaga-feature-repair/wireless-power-final-02.json",
+      "module_count": 1,
+      "reported_ready": true
+    }
+  },
+  "provenance": [
+    {
+      "path": "diagnostics/xaga-feature-repair/wireless/publication-manifest.json",
+      "sha256": "7a2e08d3615c5b67c568c45200781858e9ccb967e60cec588d6308b1e24748d4"
+    },
+    {
+      "path": "diagnostics/xaga-feature-repair/modem-gps/audit.json",
+      "sha256": "7c80b11fcdba767ef73e229b4ea8ec9f417625d96f56c6149e5f1958a6710c40"
+    },
+    {
+      "path": "diagnostics/xaga-feature-repair/touch-publication-ready.json",
+      "sha256": "74bff6841a7f77791ae436816a3f256ed2907cfa026bb4299cbaad018daa79bb"
+    },
+    {
+      "path": "diagnostics/xaga-feature-repair/audio-integration/publication-ready.json",
+      "sha256": "c76e1e9944bb5ee3a69e7f3f615ce1b1e2c44741ecc42e24b631232ce739161f"
+    },
+    {
+      "path": "diagnostics/xaga-feature-repair/adsp/publication-ready.json",
+      "sha256": "a1ccbc9b1eef0ef6541f9f255cd7532ea181ae97a8f040575cf7313667eb83e4"
+    }
+  ]
+}

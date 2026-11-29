@@ -9,7 +9,7 @@
 # tags+dtb 0x47c80000），否则设备停在 fastboot、expdb 无任何日志
 # （docs/11-bringup-log.md 卡点 1）。
 #
-# 本脚本只替换骨架里的 lib/modules，然后：
+# 本脚本替换骨架里的 lib/modules，并加入启动早期触摸固件，然后：
 #   ① gen-modules-load.py 生成 modules.load / modules.dep / modules.alias / modules.softdep
 #      （厂商栈有循环依赖，depmod 会直接退出；自研依赖图法避开）
 #   ② cpio newc + **LZ4 legacy（-l）** 重压，块大小默认 8MiB（与原厂帧结构一致）
@@ -24,6 +24,7 @@
 #   ./scripts/pack-vendor-boot.sh    # 兼容老路：内部按 ALLOW_RE/DENY_RE + 符号闭包自选
 #
 # 主要环境变量：STOCK_VBOOT WORK ARTS MODSRC MODULES_LIST OUTIMG DTB
+#   TOUCH_FIRMWARE_DIR(initramfs/root/lib/firmware)
 #   LZ4_LEVEL(12) LZ4_BLOCK(8M) DTB_PAGE(2048)
 #   PAGESIZE(4096) BASE(0) KERNEL_OFFSET(0x40000000) RAMDISK_OFFSET(0x66f00000)
 #   TAGS_OFFSET(0x47c80000) DTB_OFFSET(0x47c80000) VENDOR_CMDLINE BOARD(mt6895)
@@ -37,6 +38,8 @@ WORK=${WORK:-$WS/out/images/work/vboot}
 ARTS=${ARTS:-$WORK-arts}
 MODSRC=${MODSRC:-$WS/out/vb-modules}
 MODULES_LIST=${MODULES_LIST:-}
+TOUCH_FIRMWARE_DIR=${TOUCH_FIRMWARE_DIR:-$WS/initramfs/root/lib/firmware}
+TOUCH_FIRMWARE=(novatek_nt36672e_l16_fw01.bin novatek_nt36672e_l16_fw02.bin)
 # 设备树：用本树构建的基座 DTB（xiaomi_mt6895_common.dtb）。
 # 不能用原厂 vendor_boot 里的 DTB：原厂 DT 的 compatible 名（-disp-pwm /
 # -disp-SPR）与我们这版 6.12 驱动的匹配表（-disp-pwm0 / -disp-spr）不一致，
@@ -77,11 +80,22 @@ bytes() { stat -c%s "$1" 2>/dev/null || echo 0; }
 [ -f "$DTB" ] || die "缺基座 dtb: $DTB"
 [ -n "$MKBOOTIMG" ] || die "缺 mkbootimg"
 [ -n "$LZ4" ] || die "缺 lz4（需要 legacy -l 支持）"
+for firmware in "${TOUCH_FIRMWARE[@]}"; do
+  [ -f "$TOUCH_FIRMWARE_DIR/$firmware" ] || die "缺启动早期触摸固件: $TOUCH_FIRMWARE_DIR/$firmware"
+done
 
 echo "== 1) 以官方解包内容为骨架: $STOCK/stock_rd"
 rm -rf "$WORK" "$ARTS"; mkdir -p "$WORK" "$ARTS"
 cp -a "$STOCK/stock_rd/." "$WORK/"
 find "$WORK/lib/modules" -maxdepth 1 -name '*.ko' -delete
+
+# NVT requests its firmware before first-stage init mounts /vendor.
+# Keep both panel variants in the default firmware-loader path for cold Recovery.
+echo "== 1.25) 放启动早期 Novatek 固件（不依赖 /vendor 挂载）"
+install -d -m 0755 "$WORK/lib/firmware"
+for firmware in "${TOUCH_FIRMWARE[@]}"; do
+  install -m 0644 "$TOUCH_FIRMWARE_DIR/$firmware" "$WORK/lib/firmware/$firmware"
+done
 
 echo "== 1.5) 放本仓库自带的 ramdisk 附加文件（scripts/ramdisk/*）"
 # XAGA-PORT: vendor ramdisk 骨架来自原厂/skyward 官方包，不能直接改；我们需要的

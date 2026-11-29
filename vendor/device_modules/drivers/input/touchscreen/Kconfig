@@ -48,5 +48,6 @@ config TOUCHSCREEN_GT9XX
 
 # xaga: Novatek NT36672E host-download SPI touch (tianma/csot), SPI2 + GPIO135 IRQ
 source "$(KCONFIG_EXT_PREFIX)drivers/input/touchscreen/NT36672C/Kconfig"
+source "$(KCONFIG_EXT_PREFIX)drivers/input/touchscreen/xiaomi/Kconfig"
 
 endif

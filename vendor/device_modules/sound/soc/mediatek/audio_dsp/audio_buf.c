@@ -613,57 +613,28 @@ void RingBuf_copyFromUserLinear(struct RingBuf *RingBuf1, void __user *buf,
 }
 EXPORT_SYMBOL(RingBuf_copyFromUserLinear);
 
-void ringbuf_copyto_user_linear(struct iov_iter *buf, struct RingBuf *RingBuf1,
-			  unsigned int count)
+int ringbuf_copyto_user_linear(struct iov_iter *buf, struct RingBuf *ring,
+			       unsigned int count)
 {
-	int ret = 0;
+	unsigned int first;
 
-	if (count == 0)
-		return;
+	if (count > ring->datacount || count > ring->bufLen)
+		return -EINVAL;
 
-	if (RingBuf_getDataCount(RingBuf1) < count) {
-		AUD_LOG_D("RingBuf_getDataCount(RingBuf1) %d < count %d\n",
-			  RingBuf_getDataCount(RingBuf1), count);
-		return;
-	}
+	first = min_t(unsigned int, count, ring->pBufEnd - ring->pRead);
+	if (copy_to_iter(ring->pRead, first, buf) != first)
+		return -EFAULT;
+	/* copy_to_iter advances buf; do not offset the iterator pointer. */
+	if (count > first &&
+	    copy_to_iter(ring->pBufBase, count - first, buf) != count - first)
+		return -EFAULT;
 
-	if (RingBuf1->pRead <= RingBuf1->pWrite) {
-		ret = copy_to_iter(RingBuf1->pRead, count, buf);
-		if (ret != count)
-			AUD_LOG_D("%s copy_to_iter fail line %d\n",
-				  __func__, __LINE__);
-		RingBuf1->pRead += count;
-		if (RingBuf1->pRead >= RingBuf1->pBufEnd)
-			RingBuf1->pRead -= RingBuf1->bufLen;
-	} else {
-		unsigned int r2e = RingBuf1->pBufEnd - RingBuf1->pRead;
-
-		if (count <= r2e) {
-			ret = copy_to_iter(RingBuf1->pRead, count, buf);
-			if (ret != count)
-				AUD_LOG_D("%s copy_to_iter fail line %d\n",
-					  __func__, __LINE__);
-			RingBuf1->pRead += count;
-			if (RingBuf1->pRead >= RingBuf1->pBufEnd)
-				RingBuf1->pRead -= RingBuf1->bufLen;
-		} else {
-			ret = copy_to_iter(RingBuf1->pRead, r2e, buf);
-			if (ret != count)
-				AUD_LOG_D("%s copy_to_iter fail line %d\n",
-					  __func__, __LINE__);
-			ret = copy_to_iter(
-					   RingBuf1->pBufBase,
-					   count - r2e, buf + r2e);
-			if (ret != count)
-				AUD_LOG_D("%s copy_to_user fail line %d\n",
-					  __func__, __LINE__);
-			RingBuf1->pRead = RingBuf1->pBufBase + count - r2e;
-		}
-	}
-	RingBuf1->datacount -= count;
-	Ringbuf_Check(RingBuf1);
+	ring->pRead += count;
+	if (ring->pRead >= ring->pBufEnd)
+		ring->pRead -= ring->bufLen;
+	ring->datacount -= count;
+	return 0;
 }
-
 #endif
 
 int init_ring_buf(struct RingBuf *buf, char *vaaddr, int size)

@@ -10,7 +10,6 @@
 #include <linux/delay.h>
 #include <drm/drm_connector.h>
 #include <drm/drm_device.h>
-/* XAGA-PORT: 6.12 无 <linux/double_click.h>（小米双击唤醒自定义头，本驱动未使用其符号） */
 #include <linux/gpio/consumer.h>
 #include <linux/regulator/consumer.h>
 #include <video/mipi_display.h>
@@ -35,18 +34,7 @@
 #include <linux/i2c-dev.h>
 #include <linux/i2c.h>
 #include <linux/vmalloc.h>          /* XAGA-PORT: 6.12 不再经别的头间接带入 vmalloc/vfree */
-/* XAGA-PORT: 5.10 的 <linux/double_click.h> 在 6.12 不存在；is_tp_doubleclick_enable()
- * 由 drivers/input/touchscreen/NT36672C/double_click.c 实现但**未** EXPORT_SYMBOL。
- */
-/* 注：touch 侧（NT36672C/double_click.c）明确不 EXPORT_SYMBOL 该函数，跨模块拿不到，
- * 这里退化为常量 false —— 即"双击唤醒/AOD 透传"不可用，suspend 走普通 reset 路径。
- * 若 touch owner 之后补上 EXPORT_SYMBOL(is_tp_doubleclick_enable)，把下面这个函数换成
- * 直接调用它即可恢复 5.10 行为。
- */
-static inline bool xaga_tp_doubleclick_enable(void)
-{
-	return false;
-}
+#include "../../../input/touchscreen/xiaomi/xiaomi_touch.h"
 
 /* XAGA-PORT: prague 的 mi_dsi_panel.h 不再提供 struct lcm（各面板驱动自带定义），
  * 故把 5.10 baseline
@@ -65,6 +53,8 @@ struct lcm {
 	struct gpio_desc *vddi_gpio;
 
 	bool prepared;
+	/* Power retained by the preceding unprepare, stable until prepare. */
+	bool gesture_power_kept;
 	bool enabled;
 	bool hbm_en;
 	bool wqhd_en;
@@ -382,7 +372,8 @@ static int lcm_unprepare(struct drm_panel *panel)
 	ctx->error = 0;
 	ctx->prepared = false;
 
-	if (xaga_tp_doubleclick_enable() == false ||get_panel_dead_flag()) {
+	ctx->gesture_power_kept = is_tp_doubleclick_enable() && !get_panel_dead_flag();
+	if (!ctx->gesture_power_kept) {
 		ctx->reset_gpio =
 			devm_gpiod_get(ctx->dev, "reset", GPIOD_OUT_HIGH);
 		if (IS_ERR(ctx->reset_gpio)) {
@@ -414,7 +405,7 @@ static int lcm_unprepare(struct drm_panel *panel)
 		/* VDDI Power off */
 		lcm_panel_vddi_disable(ctx->dev);
 	} else {
-		pr_debug("is_tp_doubleclick_enable will true");   /* XAGA-PORT: weak 兜底见文件头 */
+		pr_debug("retaining touch gesture power\n");
 		/* DVDD Power off */
 		ctx->dvdd_gpio = devm_gpiod_get_index(ctx->dev,
 			"dvdd", 0, GPIOD_OUT_HIGH);
@@ -437,7 +428,7 @@ static int lcm_prepare(struct drm_panel *panel)
 	pr_debug("%s\n", __func__);
 	if (ctx->prepared)
 		return 0;
-	if (xaga_tp_doubleclick_enable() == false ||get_panel_dead_flag()) {
+	if (!ctx->gesture_power_kept || get_panel_dead_flag()) {
 		lcm_panel_vddi_enable(ctx->dev);
 		udelay(1000);
 		/*VCAM_LDO_EN -------->  GPIO158*/
@@ -1218,14 +1209,15 @@ static int panel_get_panel_info(struct drm_panel *panel, char *buf)
 static int lcm_led_i2c_reg_op(char *buffer, int op, int count)
 {
 	int i, ret = -EINVAL;
-	char reg_addr = *buffer;
+	u8 reg_addr;
 	char *reg_val = buffer;
 	if (reg_val == NULL) {
 		pr_err("%s,buffer is null\n", __func__);
 		return ret;
 	}
-	pr_debug("%s,reg_val is %s reg_addr = %s\n", __func__, buffer, reg_addr);
-	pr_debug("pr_debug%s,reg_val is %s reg_addr = %s\n", __func__, buffer, reg_addr);
+	reg_addr = *buffer;
+	pr_debug("%s: reg_addr=%#x count=%d op=%d\n",
+		 __func__, reg_addr, count, op);
 	if (op == KTZ8863A_REG_READ) {
 		for (i = 0; i < count; i++) {
 			ret = ktz8863a_reg_read_bytes(reg_addr, reg_val);
@@ -1286,7 +1278,7 @@ static bool get_lcm_initialized(struct drm_panel *panel)
 	struct lcm *ctx;
 	bool ret = false;
 	if (!panel) {
-		pr_err(": panel is NULL\n", __func__);
+		pr_err("%s: panel is NULL\n", __func__);
 		goto err;
 	}
 	ctx = panel_to_lcm(panel);

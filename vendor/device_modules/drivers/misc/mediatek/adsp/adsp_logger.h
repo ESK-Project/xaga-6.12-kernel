@@ -40,4 +40,3 @@ ssize_t adsp_log_enable(struct log_ctrl_s *ctrl, int cid, u32 enable);
 ssize_t adsp_dump_log_state(struct log_ctrl_s *ctrl, char *buffer, int size);
 
 #endif /* __ADSP_LOGGER_H__ */
-

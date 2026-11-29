@@ -9,7 +9,7 @@
 #include <linux/mutex.h>
 #include <linux/io.h>
 #include <linux/slab.h>
-#include "adsp_platform_interface.h"
+#include "adsp_platform.h"
 #include "adsp_platform_driver.h"
 #include "adsp_feature_define.h"
 #include "adsp_core.h"
@@ -23,26 +23,13 @@
 
 unsigned int adsp_log_poll(struct log_ctrl_s *ctrl)
 {
-	struct log_info_s *log_info;
+	struct log_info_s *log_info = (struct log_info_s *)ctrl->priv;
 	struct buffer_info_s *buf_info;
-	int info_ofs = ALIGN(sizeof(struct log_info_s), 128);
 
 	if (!ctrl || !ctrl->inited)
 		return 0;
 
-	log_info = (struct log_info_s *)ctrl->priv;
-
-	if (!log_info)
-		return POLLERR;
-
-	if (log_info->base != PLT_LOG_ENABLE)
-		return POLLERR;
-
-	buf_info = (struct buffer_info_s *)(ctrl->priv + info_ofs);
-
-	if (buf_info->r_pos >= log_info->buff_size ||
-	    buf_info->w_pos >= log_info->buff_size)
-		return POLLERR;
+	buf_info = (struct buffer_info_s *)(ctrl->priv + log_info->info_ofs);
 
 	if (buf_info->r_pos != buf_info->w_pos)
 		return POLLIN | POLLRDNORM;
@@ -54,24 +41,13 @@ ssize_t adsp_log_read(struct log_ctrl_s *ctrl, char __user *userbuf, size_t len)
 {
 	unsigned int w_pos, r_pos, datalen = 0;
 	unsigned int data_len[2];
-	void *addr;
+	void *addr = ctrl->priv;
 	void *tmp_area;
-	struct log_info_s *log_info;
+	struct log_info_s *log_info = (struct log_info_s *)ctrl->priv;
 	struct buffer_info_s *buf_info;
 
 	if (!ctrl || !ctrl->inited)
 		return 0;
-
-	addr = ctrl->priv;
-	log_info = (struct log_info_s *)ctrl->priv;
-
-	if (!log_info)
-		return 0;
-
-	if (log_info->base != PLT_LOG_ENABLE) {
-		pr_info("%s, logger magic error\n", __func__);
-		return 0;
-	}
 
 	buf_info = (struct buffer_info_s *)(ctrl->priv + log_info->info_ofs);
 
@@ -180,9 +156,15 @@ static void adsp_logger_init_handler(int id, void *data, unsigned int len)
 	unsigned int *ptr = (unsigned int *)data;
 	unsigned int delay = 0;
 
-	struct adsp_priv *pdata = get_adsp_core_by_id(*ptr);
+	struct adsp_priv *pdata;
 
-	if (len > sizeof(unsigned int)) {
+	if (!data || len < sizeof(*ptr))
+		return;
+	pdata = get_adsp_core_by_id(*ptr);
+	if (!pdata || !pdata->log_ctrl)
+		return;
+
+	if (len >= 8 * sizeof(*ptr)) {
 		/* sync error, show error message, add delay for re-sync */
 		delay = msecs_to_jiffies(100);
 		pr_info("%s, resync fail msg, id(%u), addr(0x%x), size(0x%x), check:[0x%x, 0x%x, 0x%x, 0x%x, 0x%x]\n",

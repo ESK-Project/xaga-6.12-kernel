@@ -1,0 +1,556 @@
+{
+  "schema_version": 1,
+  "platform": "mt6895",
+  "note": "Requires an already built matching baseline kernel and vendor providers. Not a clean-tree bootstrap. Table order uses last occurrence precedence from each successful build record.",
+  "baseline_module_lists": [
+    "android-modules/modules.load",
+    "vendor-dlkm-root/lib/modules/modules.load"
+  ],
+  "common_include_dirs": [
+    "include",
+    "include/uapi",
+    ".",
+    "drivers/misc/mediatek/include",
+    "drivers/gpu/drm/mediatek/mediatek_v2",
+    "drivers/tee/teei/520/common/include",
+    "drivers/interconnect/mediatek",
+    "drivers/misc/mediatek/aee/aed",
+    "drivers/misc/mediatek/hwccf/include",
+    "drivers/misc/mediatek/typec/tcpc",
+    "drivers/misc/mediatek/mtk-interconnect",
+    "drivers/misc/mediatek/mm_monitor",
+    "drivers/misc/mediatek/smi",
+    "drivers/clk/mediatek",
+    "drivers/memory",
+    "drivers/soc/mediatek",
+    "drivers/tee/teei/520/tz_driver/include",
+    "drivers/tee/teei/520/teei_fp"
+  ],
+  "recipes": [
+    {
+      "id": "power",
+      "group": "wireless",
+      "module": "vendor/device_modules/drivers/misc/mediatek/power_throttling",
+      "verified_label": "wireless-power-final-02",
+      "verified_module": "vendor/device_modules/drivers/misc/mediatek/power_throttling",
+      "coverage": "direct",
+      "symbol_files": [
+        "vendor/device_modules/Module.symvers",
+        "vendor/device_modules/drivers/memory/mediatek/Module.symvers",
+        "vendor/device_modules/drivers/misc/mediatek/ccci_util/Module.symvers",
+        "vendor/device_modules/drivers/misc/mediatek/ccmni/Module.symvers",
+        "vendor/device_modules/drivers/misc/mediatek/eccci/Module.symvers",
+        "vendor/device_modules/drivers/misc/mediatek/eccci/hif/Module.symvers",
+        "vendor/device_modules/drivers/misc/mediatek/audio_ipi/Module.symvers"
+      ]
+    },
+    {
+      "id": "connadp",
+      "group": "wireless",
+      "module": "vendor/device_modules/drivers/misc/mediatek/connectivity",
+      "verified_label": "wireless-connadp-final-03",
+      "verified_module": "vendor/device_modules/drivers/misc/mediatek/connectivity",
+      "coverage": "direct",
+      "symbol_files": [
+        "vendor/device_modules/Module.symvers",
+        "vendor/device_modules/drivers/memory/mediatek/Module.symvers",
+        "vendor/device_modules/drivers/misc/mediatek/ccci_util/Module.symvers",
+        "vendor/device_modules/drivers/misc/mediatek/ccmni/Module.symvers",
+        "vendor/device_modules/drivers/misc/mediatek/eccci/Module.symvers",
+        "vendor/device_modules/drivers/misc/mediatek/eccci/hif/Module.symvers",
+        "vendor/device_modules/drivers/misc/mediatek/power_throttling/Module.symvers"
+      ]
+    },
+    {
+      "id": "connfem",
+      "group": "wireless",
+      "module": "vendor/mediatek/kernel_modules/connectivity/connfem",
+      "verified_label": "wireless-connfem-strict-01",
+      "verified_module": "vendor/mediatek/kernel_modules/connectivity/connfem",
+      "coverage": "direct",
+      "symbol_files": [
+        "vendor/device_modules/Module.symvers",
+        "vendor/device_modules/drivers/memory/mediatek/Module.symvers",
+        "vendor/device_modules/drivers/misc/mediatek/ccci_util/Module.symvers",
+        "vendor/device_modules/drivers/misc/mediatek/ccmni/Module.symvers",
+        "vendor/device_modules/drivers/misc/mediatek/eccci/Module.symvers",
+        "vendor/device_modules/drivers/misc/mediatek/eccci/hif/Module.symvers"
+      ]
+    },
+    {
+      "id": "conninfra",
+      "group": "wireless",
+      "module": "vendor/mediatek/kernel_modules/connectivity/conninfra",
+      "verified_label": "wireless-conninfra-final-02",
+      "verified_module": "vendor/mediatek/kernel_modules/connectivity/conninfra",
+      "coverage": "direct",
+      "symbol_files": [
+        "vendor/device_modules/Module.symvers",
+        "vendor/device_modules/drivers/memory/mediatek/Module.symvers",
+        "vendor/device_modules/drivers/misc/mediatek/ccci_util/Module.symvers",
+        "vendor/device_modules/drivers/misc/mediatek/ccmni/Module.symvers",
+        "vendor/device_modules/drivers/misc/mediatek/eccci/Module.symvers",
+        "vendor/device_modules/drivers/misc/mediatek/eccci/hif/Module.symvers",
+        "vendor/device_modules/drivers/misc/mediatek/connectivity/Module.symvers",
+        "vendor/device_modules/drivers/misc/mediatek/power_throttling/Module.symvers"
+      ]
+    },
+    {
+      "id": "btif",
+      "group": "wireless",
+      "module": "vendor/device_modules/drivers/misc/mediatek/btif",
+      "verified_label": "wireless-btif-final-01",
+      "verified_module": "vendor/device_modules/drivers/misc/mediatek/btif",
+      "coverage": "direct",
+      "symbol_files": [
+        "vendor/device_modules/Module.symvers",
+        "vendor/device_modules/drivers/memory/mediatek/Module.symvers",
+        "vendor/device_modules/drivers/misc/mediatek/ccci_util/Module.symvers",
+        "vendor/device_modules/drivers/misc/mediatek/ccmni/Module.symvers",
+        "vendor/device_modules/drivers/misc/mediatek/eccci/Module.symvers",
+        "vendor/device_modules/drivers/misc/mediatek/eccci/hif/Module.symvers"
+      ]
+    },
+    {
+      "id": "mddp",
+      "group": "wireless",
+      "module": "vendor/device_modules/drivers/misc/mediatek/mddp",
+      "verified_label": "wireless-mddp-final-03",
+      "verified_module": "vendor/device_modules/drivers/misc/mediatek/mddp",
+      "coverage": "direct",
+      "symbol_files": [
+        "vendor/device_modules/Module.symvers",
+        "vendor/device_modules/drivers/memory/mediatek/Module.symvers",
+        "vendor/device_modules/drivers/misc/mediatek/ccci_util/Module.symvers",
+        "vendor/device_modules/drivers/misc/mediatek/ccmni/Module.symvers",
+        "vendor/device_modules/drivers/misc/mediatek/eccci/Module.symvers",
+        "vendor/device_modules/drivers/misc/mediatek/eccci/hif/Module.symvers",
+        "vendor/device_modules/drivers/misc/mediatek/audio_ipi/Module.symvers"
+      ]
+    },
+    {
+      "id": "wlan-page-pool",
+      "group": "wireless",
+      "module": "vendor/mediatek/kernel_modules/connectivity/wlan/adaptor/wlan_page_pool",
+      "verified_label": "wireless-pagepool-strict-01",
+      "verified_module": "vendor/mediatek/kernel_modules/connectivity/wlan/adaptor/wlan_page_pool",
+      "coverage": "direct",
+      "symbol_files": [
+        "vendor/device_modules/Module.symvers",
+        "vendor/device_modules/drivers/memory/mediatek/Module.symvers",
+        "vendor/device_modules/drivers/misc/mediatek/ccci_util/Module.symvers",
+        "vendor/device_modules/drivers/misc/mediatek/ccmni/Module.symvers",
+        "vendor/device_modules/drivers/misc/mediatek/eccci/Module.symvers",
+        "vendor/device_modules/drivers/misc/mediatek/eccci/hif/Module.symvers"
+      ]
+    },
+    {
+      "id": "wlan-adaptor",
+      "group": "wireless",
+      "module": "vendor/mediatek/kernel_modules/connectivity/wlan/adaptor/build/connac2x",
+      "verified_label": "wireless-adaptor-final-01",
+      "verified_module": "vendor/mediatek/kernel_modules/connectivity/wlan/adaptor/build/connac2x",
+      "coverage": "direct",
+      "symbol_files": [
+        "vendor/device_modules/Module.symvers",
+        "vendor/device_modules/drivers/memory/mediatek/Module.symvers",
+        "vendor/device_modules/drivers/misc/mediatek/ccci_util/Module.symvers",
+        "vendor/device_modules/drivers/misc/mediatek/ccmni/Module.symvers",
+        "vendor/device_modules/drivers/misc/mediatek/eccci/Module.symvers",
+        "vendor/device_modules/drivers/misc/mediatek/eccci/hif/Module.symvers",
+        "vendor/mediatek/kernel_modules/connectivity/conninfra/Module.symvers",
+        "vendor/device_modules/drivers/misc/mediatek/connectivity/Module.symvers"
+      ]
+    },
+    {
+      "id": "wlan-gen4m",
+      "group": "wireless",
+      "module": "vendor/mediatek/kernel_modules/connectivity/wlan/core/gen4m",
+      "verified_label": "wireless-gen4m-6895-final-04",
+      "verified_module": "vendor/mediatek/kernel_modules/connectivity/wlan/core/gen4m",
+      "coverage": "direct",
+      "symbol_files": [
+        "vendor/device_modules/Module.symvers",
+        "vendor/device_modules/drivers/memory/mediatek/Module.symvers",
+        "vendor/device_modules/drivers/misc/mediatek/ccci_util/Module.symvers",
+        "vendor/device_modules/drivers/misc/mediatek/ccmni/Module.symvers",
+        "vendor/device_modules/drivers/misc/mediatek/eccci/Module.symvers",
+        "vendor/device_modules/drivers/misc/mediatek/eccci/hif/Module.symvers",
+        "vendor/device_modules/drivers/misc/mediatek/audio_ipi/Module.symvers",
+        "vendor/device_modules/drivers/misc/mediatek/connectivity/Module.symvers",
+        "vendor/mediatek/kernel_modules/connectivity/conninfra/Module.symvers",
+        "vendor/mediatek/kernel_modules/connectivity/connfem/Module.symvers",
+        "vendor/mediatek/kernel_modules/connectivity/wlan/adaptor/wlan_page_pool/Module.symvers",
+        "vendor/mediatek/kernel_modules/connectivity/wlan/adaptor/build/connac2x/Module.symvers",
+        "vendor/device_modules/drivers/misc/mediatek/mddp/Module.symvers"
+      ]
+    },
+    {
+      "id": "bt6895",
+      "group": "wireless",
+      "module": "vendor/mediatek/kernel_modules/connectivity/bt/mt66xx/6895",
+      "verified_label": "wireless-bt6895-first-01",
+      "verified_module": "vendor/mediatek/kernel_modules/connectivity/bt/mt66xx/6895",
+      "coverage": "direct",
+      "symbol_files": [
+        "vendor/device_modules/Module.symvers",
+        "vendor/device_modules/drivers/memory/mediatek/Module.symvers",
+        "vendor/device_modules/drivers/misc/mediatek/ccci_util/Module.symvers",
+        "vendor/device_modules/drivers/misc/mediatek/ccmni/Module.symvers",
+        "vendor/device_modules/drivers/misc/mediatek/eccci/Module.symvers",
+        "vendor/device_modules/drivers/misc/mediatek/eccci/hif/Module.symvers",
+        "vendor/mediatek/kernel_modules/connectivity/conninfra/Module.symvers",
+        "vendor/mediatek/kernel_modules/connectivity/connfem/Module.symvers",
+        "vendor/device_modules/drivers/misc/mediatek/connectivity/Module.symvers",
+        "vendor/device_modules/drivers/misc/mediatek/btif/Module.symvers"
+      ]
+    },
+    {
+      "id": "rps",
+      "group": "modem",
+      "module": "vendor/device_modules/drivers/misc/mediatek/rps",
+      "verified_label": "mg-rps-strict-3",
+      "verified_module": "vendor/device_modules/drivers/misc/mediatek/rps",
+      "coverage": "direct",
+      "symbol_files": [
+        "vendor/device_modules/Module.symvers",
+        "vendor/device_modules/drivers/memory/mediatek/Module.symvers",
+        "vendor/device_modules/drivers/misc/mediatek/ccci_util/Module.symvers",
+        "vendor/device_modules/drivers/misc/mediatek/ccmni/Module.symvers",
+        "vendor/device_modules/drivers/misc/mediatek/eccci/Module.symvers",
+        "vendor/device_modules/drivers/misc/mediatek/eccci/hif/Module.symvers",
+        "vendor/device_modules/drivers/misc/mediatek/audio_ipi/Module.symvers"
+      ]
+    },
+    {
+      "id": "ccmni",
+      "group": "modem",
+      "module": "vendor/device_modules/drivers/misc/mediatek/ccmni",
+      "verified_label": "mg-ccmni-strict-3",
+      "verified_module": "vendor/device_modules/drivers/misc/mediatek/ccmni",
+      "coverage": "direct",
+      "symbol_files": [
+        "vendor/device_modules/Module.symvers",
+        "vendor/device_modules/drivers/memory/mediatek/Module.symvers",
+        "vendor/device_modules/drivers/misc/mediatek/ccci_util/Module.symvers",
+        "vendor/device_modules/drivers/misc/mediatek/ccmni/Module.symvers",
+        "vendor/device_modules/drivers/misc/mediatek/eccci/Module.symvers",
+        "vendor/device_modules/drivers/misc/mediatek/eccci/hif/Module.symvers",
+        "vendor/device_modules/drivers/misc/mediatek/audio_ipi/Module.symvers",
+        "vendor/device_modules/drivers/misc/mediatek/rps/Module.symvers"
+      ]
+    },
+    {
+      "id": "ccci-util",
+      "group": "modem",
+      "module": "vendor/device_modules/drivers/misc/mediatek/ccci_util",
+      "verified_label": "mg-ccci-util-legacy-strict-2",
+      "verified_module": "vendor/device_modules/drivers/misc/mediatek/ccci_util",
+      "coverage": "direct",
+      "symbol_files": [
+        "vendor/device_modules/Module.symvers",
+        "vendor/device_modules/drivers/memory/mediatek/Module.symvers",
+        "vendor/device_modules/drivers/misc/mediatek/ccci_util/Module.symvers",
+        "vendor/device_modules/drivers/misc/mediatek/ccmni/Module.symvers",
+        "vendor/device_modules/drivers/misc/mediatek/eccci/Module.symvers",
+        "vendor/device_modules/drivers/misc/mediatek/eccci/hif/Module.symvers",
+        "vendor/device_modules/drivers/misc/mediatek/audio_ipi/Module.symvers"
+      ]
+    },
+    {
+      "id": "mdpm",
+      "group": "modem",
+      "module": "vendor/device_modules/drivers/misc/mediatek/mdpm",
+      "verified_label": "mg-mdpm-strict-1",
+      "verified_module": "vendor/device_modules/drivers/misc/mediatek/mdpm",
+      "coverage": "direct",
+      "symbol_files": [
+        "vendor/device_modules/Module.symvers",
+        "vendor/device_modules/drivers/memory/mediatek/Module.symvers",
+        "vendor/device_modules/drivers/misc/mediatek/ccci_util/Module.symvers",
+        "vendor/device_modules/drivers/misc/mediatek/ccmni/Module.symvers",
+        "vendor/device_modules/drivers/misc/mediatek/eccci/Module.symvers",
+        "vendor/device_modules/drivers/misc/mediatek/eccci/hif/Module.symvers"
+      ]
+    },
+    {
+      "id": "memory",
+      "group": "modem",
+      "module": "vendor/device_modules/drivers/memory/mediatek",
+      "verified_label": "mg-memory-strict-1",
+      "verified_module": "vendor/device_modules/drivers/memory/mediatek",
+      "coverage": "direct",
+      "symbol_files": [
+        "vendor/device_modules/Module.symvers",
+        "vendor/device_modules/drivers/memory/mediatek/Module.symvers",
+        "vendor/device_modules/drivers/misc/mediatek/ccci_util/Module.symvers",
+        "vendor/device_modules/drivers/misc/mediatek/ccmni/Module.symvers",
+        "vendor/device_modules/drivers/misc/mediatek/eccci/Module.symvers",
+        "vendor/device_modules/drivers/misc/mediatek/eccci/hif/Module.symvers"
+      ]
+    },
+    {
+      "id": "eccci",
+      "group": "modem",
+      "module": "vendor/device_modules/drivers/misc/mediatek/eccci",
+      "verified_label": "mg-modem-legacy-strict-1",
+      "verified_module": "vendor/device_modules/drivers/misc/mediatek/eccci",
+      "coverage": "direct",
+      "symbol_files": [
+        "vendor/device_modules/Module.symvers",
+        "vendor/device_modules/drivers/memory/mediatek/Module.symvers",
+        "vendor/device_modules/drivers/misc/mediatek/ccci_util/Module.symvers",
+        "vendor/device_modules/drivers/misc/mediatek/ccmni/Module.symvers",
+        "vendor/device_modules/drivers/misc/mediatek/eccci/Module.symvers",
+        "vendor/device_modules/drivers/misc/mediatek/eccci/hif/Module.symvers",
+        "vendor/device_modules/drivers/misc/mediatek/audio_ipi/Module.symvers",
+        "vendor/device_modules/drivers/misc/mediatek/rps/Module.symvers",
+        "vendor/device_modules/drivers/misc/mediatek/mdpm/Module.symvers"
+      ]
+    },
+    {
+      "id": "eccci-hif",
+      "group": "modem",
+      "module": "vendor/device_modules/drivers/misc/mediatek/eccci/hif",
+      "verified_label": "mg-modem-legacy-strict-1",
+      "verified_module": "vendor/device_modules/drivers/misc/mediatek/eccci",
+      "coverage": "included_by_parent_build",
+      "symbol_files": [
+        "vendor/device_modules/Module.symvers",
+        "vendor/device_modules/drivers/memory/mediatek/Module.symvers",
+        "vendor/device_modules/drivers/misc/mediatek/ccci_util/Module.symvers",
+        "vendor/device_modules/drivers/misc/mediatek/ccmni/Module.symvers",
+        "vendor/device_modules/drivers/misc/mediatek/eccci/Module.symvers",
+        "vendor/device_modules/drivers/misc/mediatek/eccci/hif/Module.symvers",
+        "vendor/device_modules/drivers/misc/mediatek/audio_ipi/Module.symvers",
+        "vendor/device_modules/drivers/misc/mediatek/rps/Module.symvers",
+        "vendor/device_modules/drivers/misc/mediatek/mdpm/Module.symvers"
+      ]
+    },
+    {
+      "id": "connscp",
+      "group": "modem",
+      "module": "vendor/device_modules/drivers/misc/mediatek/conn_scp",
+      "verified_label": "mg-connscp-strict-2",
+      "verified_module": "vendor/device_modules/drivers/misc/mediatek/conn_scp",
+      "coverage": "direct",
+      "symbol_files": [
+        "vendor/device_modules/Module.symvers",
+        "vendor/device_modules/drivers/memory/mediatek/Module.symvers",
+        "vendor/device_modules/drivers/misc/mediatek/ccci_util/Module.symvers",
+        "vendor/device_modules/drivers/misc/mediatek/ccmni/Module.symvers",
+        "vendor/device_modules/drivers/misc/mediatek/eccci/Module.symvers",
+        "vendor/device_modules/drivers/misc/mediatek/eccci/hif/Module.symvers",
+        "vendor/device_modules/drivers/misc/mediatek/connectivity/Module.symvers"
+      ]
+    },
+    {
+      "id": "gps-pwr",
+      "group": "modem",
+      "module": "vendor/mediatek/kernel_modules/connectivity/gps/gps_pwr",
+      "verified_label": "mg-gps-pwr-strict-1",
+      "verified_module": "vendor/mediatek/kernel_modules/connectivity/gps/gps_pwr",
+      "coverage": "direct",
+      "symbol_files": [
+        "vendor/device_modules/Module.symvers",
+        "vendor/device_modules/drivers/memory/mediatek/Module.symvers",
+        "vendor/device_modules/drivers/misc/mediatek/ccci_util/Module.symvers",
+        "vendor/device_modules/drivers/misc/mediatek/ccmni/Module.symvers",
+        "vendor/device_modules/drivers/misc/mediatek/eccci/Module.symvers",
+        "vendor/device_modules/drivers/misc/mediatek/eccci/hif/Module.symvers",
+        "vendor/device_modules/drivers/misc/mediatek/connectivity/Module.symvers"
+      ]
+    },
+    {
+      "id": "gps-scp",
+      "group": "modem",
+      "module": "vendor/mediatek/kernel_modules/connectivity/gps/gps_scp",
+      "verified_label": "mg-gps-scp-strict-2",
+      "verified_module": "vendor/mediatek/kernel_modules/connectivity/gps/gps_scp",
+      "coverage": "direct",
+      "symbol_files": [
+        "vendor/device_modules/Module.symvers",
+        "vendor/device_modules/drivers/memory/mediatek/Module.symvers",
+        "vendor/device_modules/drivers/misc/mediatek/ccci_util/Module.symvers",
+        "vendor/device_modules/drivers/misc/mediatek/ccmni/Module.symvers",
+        "vendor/device_modules/drivers/misc/mediatek/eccci/Module.symvers",
+        "vendor/device_modules/drivers/misc/mediatek/eccci/hif/Module.symvers",
+        "vendor/device_modules/drivers/misc/mediatek/conn_scp/Module.symvers"
+      ]
+    },
+    {
+      "id": "gps-v050",
+      "group": "modem",
+      "module": "vendor/mediatek/kernel_modules/connectivity/gps/data_link/plat/v050",
+      "verified_label": "mg-gps-v050-strict-2",
+      "verified_module": "vendor/mediatek/kernel_modules/connectivity/gps/data_link/plat/v050",
+      "coverage": "direct",
+      "symbol_files": [
+        "vendor/device_modules/Module.symvers",
+        "vendor/device_modules/drivers/memory/mediatek/Module.symvers",
+        "vendor/device_modules/drivers/misc/mediatek/ccci_util/Module.symvers",
+        "vendor/device_modules/drivers/misc/mediatek/ccmni/Module.symvers",
+        "vendor/device_modules/drivers/misc/mediatek/eccci/Module.symvers",
+        "vendor/device_modules/drivers/misc/mediatek/eccci/hif/Module.symvers",
+        "vendor/mediatek/kernel_modules/connectivity/conninfra/Module.symvers",
+        "vendor/device_modules/drivers/misc/mediatek/connectivity/Module.symvers"
+      ]
+    },
+    {
+      "id": "adsp",
+      "group": "audio",
+      "module": "vendor/device_modules/drivers/misc/mediatek/adsp",
+      "verified_label": "adsp-native-irq-strict-1",
+      "verified_module": "vendor/device_modules/drivers/misc/mediatek/adsp",
+      "coverage": "direct",
+      "symbol_files": [
+        "vendor/device_modules/Module.symvers",
+        "vendor/device_modules/drivers/memory/mediatek/Module.symvers",
+        "vendor/device_modules/drivers/misc/mediatek/ccci_util/Module.symvers",
+        "vendor/device_modules/drivers/misc/mediatek/ccmni/Module.symvers",
+        "vendor/device_modules/drivers/misc/mediatek/eccci/Module.symvers",
+        "vendor/device_modules/drivers/misc/mediatek/eccci/hif/Module.symvers",
+        "vendor/device_modules/drivers/misc/mediatek/audio_ipi/Module.symvers",
+        "vendor/device_modules/drivers/soc/mediatek/Module.symvers",
+        "vendor/device_modules/drivers/misc/mediatek/slbc/Module.symvers",
+        "vendor/device_modules/drivers/misc/mediatek/sda/Module.symvers",
+        "vendor/device_modules/sound/soc/mediatek/Module.symvers"
+      ]
+    },
+    {
+      "id": "vow",
+      "group": "audio",
+      "module": "vendor/device_modules/drivers/misc/mediatek/vow",
+      "verified_label": "adsp-vow-native-strict-3",
+      "verified_module": "vendor/device_modules/drivers/misc/mediatek/vow",
+      "coverage": "direct",
+      "symbol_files": [
+        "vendor/device_modules/Module.symvers",
+        "vendor/device_modules/drivers/memory/mediatek/Module.symvers",
+        "vendor/device_modules/drivers/misc/mediatek/ccci_util/Module.symvers",
+        "vendor/device_modules/drivers/misc/mediatek/ccmni/Module.symvers",
+        "vendor/device_modules/drivers/misc/mediatek/eccci/Module.symvers",
+        "vendor/device_modules/drivers/misc/mediatek/eccci/hif/Module.symvers",
+        "vendor/device_modules/drivers/misc/mediatek/audio_ipi/Module.symvers",
+        "vendor/device_modules/drivers/misc/mediatek/scp/rv/Module.symvers",
+        "vendor/device_modules/drivers/soc/mediatek/Module.symvers",
+        "vendor/device_modules/sound/soc/mediatek/Module.symvers"
+      ]
+    },
+    {
+      "id": "audio-ipi",
+      "group": "audio",
+      "module": "vendor/device_modules/drivers/misc/mediatek/audio_ipi",
+      "verified_label": "audio-integration-ipi-strict-final-2",
+      "verified_module": "vendor/device_modules/drivers/misc/mediatek/audio_ipi",
+      "coverage": "direct",
+      "symbol_files": [
+        "vendor/device_modules/Module.symvers",
+        "vendor/device_modules/drivers/memory/mediatek/Module.symvers",
+        "vendor/device_modules/drivers/misc/mediatek/ccci_util/Module.symvers",
+        "vendor/device_modules/drivers/misc/mediatek/ccmni/Module.symvers",
+        "vendor/device_modules/drivers/misc/mediatek/eccci/Module.symvers",
+        "vendor/device_modules/drivers/misc/mediatek/eccci/hif/Module.symvers",
+        "vendor/device_modules/drivers/misc/mediatek/audio_ipi/Module.symvers",
+        "vendor/device_modules/drivers/misc/mediatek/adsp/Module.symvers",
+        "vendor/device_modules/drivers/misc/mediatek/vow/Module.symvers",
+        "vendor/device_modules/drivers/misc/mediatek/power_throttling/Module.symvers"
+      ]
+    },
+    {
+      "id": "audio-mediatek",
+      "group": "audio",
+      "module": "vendor/device_modules/sound/soc/mediatek",
+      "verified_label": "audio-integration-mediatek-strict-final",
+      "verified_module": "vendor/device_modules/sound/soc/mediatek",
+      "coverage": "direct",
+      "symbol_files": [
+        "vendor/device_modules/Module.symvers",
+        "vendor/device_modules/drivers/memory/mediatek/Module.symvers",
+        "vendor/device_modules/drivers/misc/mediatek/ccci_util/Module.symvers",
+        "vendor/device_modules/drivers/misc/mediatek/ccmni/Module.symvers",
+        "vendor/device_modules/drivers/misc/mediatek/eccci/Module.symvers",
+        "vendor/device_modules/drivers/misc/mediatek/eccci/hif/Module.symvers",
+        "vendor/device_modules/drivers/misc/mediatek/adsp/Module.symvers",
+        "vendor/device_modules/drivers/misc/mediatek/audio_ipi/Module.symvers",
+        "vendor/device_modules/drivers/misc/mediatek/vow/Module.symvers",
+        "vendor/device_modules/drivers/misc/mediatek/power_throttling/Module.symvers",
+        "vendor/device_modules/sound/soc/codecs/Module.symvers"
+      ]
+    },
+    {
+      "id": "audio-codecs",
+      "group": "audio",
+      "module": "vendor/device_modules/sound/soc/codecs",
+      "verified_label": "audio-integration-codecs-strict-final",
+      "verified_module": "vendor/device_modules/sound/soc/codecs",
+      "coverage": "direct",
+      "symbol_files": [
+        "vendor/device_modules/Module.symvers",
+        "vendor/device_modules/drivers/memory/mediatek/Module.symvers",
+        "vendor/device_modules/drivers/misc/mediatek/ccci_util/Module.symvers",
+        "vendor/device_modules/drivers/misc/mediatek/ccmni/Module.symvers",
+        "vendor/device_modules/drivers/misc/mediatek/eccci/Module.symvers",
+        "vendor/device_modules/drivers/misc/mediatek/eccci/hif/Module.symvers",
+        "vendor/device_modules/drivers/misc/mediatek/adsp/Module.symvers",
+        "vendor/device_modules/drivers/misc/mediatek/audio_ipi/Module.symvers",
+        "vendor/device_modules/drivers/misc/mediatek/vow/Module.symvers",
+        "vendor/device_modules/drivers/misc/mediatek/power_throttling/Module.symvers",
+        "vendor/device_modules/sound/soc/mediatek/Module.symvers"
+      ]
+    },
+    {
+      "id": "touchfeature",
+      "group": "touch",
+      "module": "vendor/device_modules/drivers/input/touchscreen/xiaomi",
+      "verified_label": "touchfeature-final-strict-2",
+      "verified_module": "vendor/device_modules/drivers/input/touchscreen/xiaomi",
+      "coverage": "direct",
+      "symbol_files": [
+        "vendor/device_modules/Module.symvers",
+        "vendor/device_modules/drivers/memory/mediatek/Module.symvers",
+        "vendor/device_modules/drivers/misc/mediatek/ccci_util/Module.symvers",
+        "vendor/device_modules/drivers/misc/mediatek/ccmni/Module.symvers",
+        "vendor/device_modules/drivers/misc/mediatek/eccci/Module.symvers",
+        "vendor/device_modules/drivers/misc/mediatek/eccci/hif/Module.symvers",
+        "vendor/device_modules/drivers/misc/mediatek/audio_ipi/Module.symvers"
+      ]
+    },
+    {
+      "id": "touch-nvt",
+      "group": "touch",
+      "module": "vendor/device_modules/drivers/input/touchscreen/NT36672C",
+      "verified_label": "touch-nvt-final-strict-2",
+      "verified_module": "vendor/device_modules/drivers/input/touchscreen/NT36672C",
+      "coverage": "direct",
+      "symbol_files": [
+        "vendor/device_modules/Module.symvers",
+        "vendor/device_modules/drivers/memory/mediatek/Module.symvers",
+        "vendor/device_modules/drivers/misc/mediatek/ccci_util/Module.symvers",
+        "vendor/device_modules/drivers/misc/mediatek/ccmni/Module.symvers",
+        "vendor/device_modules/drivers/misc/mediatek/eccci/Module.symvers",
+        "vendor/device_modules/drivers/misc/mediatek/eccci/hif/Module.symvers",
+        "vendor/device_modules/drivers/misc/mediatek/audio_ipi/Module.symvers",
+        "vendor/device_modules/drivers/input/touchscreen/xiaomi/Module.symvers"
+      ]
+    },
+    {
+      "id": "touch-panels",
+      "group": "touch",
+      "module": "vendor/device_modules/drivers/gpu/drm/panel",
+      "verified_label": "touch-panels-final-strict-2",
+      "verified_module": "vendor/device_modules/drivers/gpu/drm/panel",
+      "coverage": "direct",
+      "symbol_files": [
+        "vendor/device_modules/Module.symvers",
+        "vendor/device_modules/drivers/memory/mediatek/Module.symvers",
+        "vendor/device_modules/drivers/misc/mediatek/ccci_util/Module.symvers",
+        "vendor/device_modules/drivers/misc/mediatek/ccmni/Module.symvers",
+        "vendor/device_modules/drivers/misc/mediatek/eccci/Module.symvers",
+        "vendor/device_modules/drivers/misc/mediatek/eccci/hif/Module.symvers",
+        "vendor/device_modules/drivers/misc/mediatek/audio_ipi/Module.symvers",
+        "vendor/device_modules/drivers/input/touchscreen/xiaomi/Module.symvers"
+      ]
+    }
+  ]
+}

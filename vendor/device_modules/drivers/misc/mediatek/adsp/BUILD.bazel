@@ -36,15 +36,11 @@ define_mgk_ddk_ko(
         "adsp_timesync.c",
         "adsp_awake.c",
         "adsp_reserved_mem.c",
-        "adsp_platform_wrap.c",
+        "adsp_platform.c",
         "adsp_mbox.c",
         "adsp_platform_driver.c",
         "adsp_excep.c",
-        "adsp_qos.c",
-        "adsp_bus_monitor.c",
-        "adsp_ipic.c",
-        "adsp_dbg_dump.c",
-        "adsp_dbg.c",
+
     ],
     includes = [
         "include",

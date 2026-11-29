@@ -228,8 +228,9 @@ int mtk_afe_pcm_copy_user(struct snd_soc_component *component,
 		if (ret)
 			return -EFAULT;
 	} else {
-		sp_copy(substream, channel, hwoff,
-			buf, bytes);
+		ret = sp_copy(substream, channel, hwoff, buf, bytes);
+		if (ret)
+			return ret;
 	}
 
 	return 0;

@@ -12,7 +12,7 @@
 #include <soc/mediatek/emi.h>
 #endif
 #include "adsp_reserved_mem.h"
-#include "adsp_platform_interface.h"
+#include "adsp_platform.h"
 #include "adsp_core.h"
 
 
@@ -42,20 +42,10 @@ static struct adsp_reserve_mblock adsp_reserve_mblocks[] = {
 		= ADSP_RESERVE_MEMORY_BLOCK("adsp-rsv-core-dump-a"),
 	[ADSP_B_CORE_DUMP_MEM_ID]
 		= ADSP_RESERVE_MEMORY_BLOCK("adsp-rsv-core-dump-b"),
-	[ADSP_A_MBRAIN_MEM_ID]
-		= ADSP_RESERVE_MEMORY_BLOCK("adsp-rsv-mbrain-a"),
-	[ADSP_B_MBRAIN_MEM_ID]
-		= ADSP_RESERVE_MEMORY_BLOCK("adsp-rsv-mbrain-b"),
-	[ADSP_PCIE_MEM_ID]
-		= ADSP_RESERVE_MEMORY_BLOCK("adsp-rsv-pcie"),
-	[ADSP_L2SRAM_CTRL_MEM_ID]
-		= ADSP_RESERVE_MEMORY_BLOCK("adsp-rsv-l2sram"),
-#if IS_ENABLED(CONFIG_MTK_USB_OFFLOAD)
-	[ADSP_XHCI_MEM_ID]
-		= ADSP_RESERVE_MEMORY_BLOCK("adsp-rsv-xhci"),
-#endif
+#if !IS_ENABLED(CONFIG_FPGA_EARLY_PORTING)
 	[ADSP_AUDIO_COMMON_MEM_ID]
 		= ADSP_RESERVE_MEMORY_BLOCK("adsp-rsv-audio"),
+#endif
 };
 
 static struct adsp_reserve_mblock *adsp_get_reserve_mblock(
@@ -63,7 +53,7 @@ static struct adsp_reserve_mblock *adsp_get_reserve_mblock(
 {
 	void *va_start = adsp_reserve_mblocks[0].virt_addr;
 
-	if (id >= ADSP_NUMS_MEM_ID) {
+	if ((unsigned int)id >= ADSP_NUMS_MEM_ID) {
 		pr_info("%s no reserve memory for %d\n", __func__, id);
 		return NULL;
 	}
@@ -99,7 +89,7 @@ size_t adsp_get_reserve_mem_size(enum adsp_reserve_mem_id_t id)
 }
 EXPORT_SYMBOL(adsp_get_reserve_mem_size);
 
-void adsp_set_emimpu_shared_region(void)
+static int adsp_set_emimpu_shared_region(void)
 {
 #if IS_ENABLED(CONFIG_MTK_EMI_LEGACY)
 	struct emimpu_region_t adsp_region;
@@ -108,22 +98,31 @@ void adsp_set_emimpu_shared_region(void)
 
 	ret = mtk_emimpu_init_region(&adsp_region,
 				     MPU_PROCT_REGION_ADSP_SHARED);
-	if (ret < 0) {
-		pr_info("%s fail to init emimpu region\n", __func__);
-		return;
-	}
-	mtk_emimpu_set_addr(&adsp_region, mem->phys_addr,
+	if (ret < 0)
+		return ret;
+	ret = mtk_emimpu_set_addr(&adsp_region, mem->phys_addr,
 			    (mem->phys_addr + mem->size - 0x1));
-	mtk_emimpu_set_apc(&adsp_region, MPU_PROCT_D0_AP,
+	if (ret)
+		goto FREE_REGION;
+	ret = mtk_emimpu_set_apc(&adsp_region, MPU_PROCT_D0_AP,
 			   MTK_EMIMPU_NO_PROTECTION);
-	mtk_emimpu_set_apc(&adsp_region, MPU_PROCT_D10_ADSP,
+	if (ret)
+		goto FREE_REGION;
+	ret = mtk_emimpu_set_apc(&adsp_region, MPU_PROCT_D10_ADSP,
 			   MTK_EMIMPU_NO_PROTECTION);
+	if (ret)
+		goto FREE_REGION;
 	ret = mtk_emimpu_set_protection(&adsp_region);
 	if (ret < 0)
 		pr_info("%s fail to set emimpu protection\n", __func__);
+FREE_REGION:
 	mtk_emimpu_free_region(&adsp_region);
+	return ret;
 #else
-	pr_info("%s(), emi config not enable\n", __func__);
+	/* LK already protects its shared_memory allocation.  A DT fallback
+	 * needs the real legacy MPU provider before it can be used.
+	 */
+	return -EOPNOTSUPP;
 #endif
 }
 
@@ -137,13 +136,13 @@ static int adsp_init_reserve_memory(struct platform_device *pdev, struct adsp_re
 
 	/* Reserved memory allocated from lk */
 	ret = of_property_read_u64_array(dev->of_node, "shared_memory", mem_info, 2);
+	if (ret)
+		ret = of_property_read_u64_array(dev->of_node, "shared-memory", mem_info, 2);
 	if (!ret) {
 		mem->phys_addr = (phys_addr_t)mem_info[0];
 		mem->size = (size_t)mem_info[1];
-#ifdef MEM_DEBUG
 		pr_info("%s(), get \"shared_memory\" property from dts, (%llx, %zx)\n",
 				__func__, mem->phys_addr, mem->size);
-#endif
 		goto RSV_IOREMAP;
 	}
 	/* Otherwise, get reserved memory from reserved node */
@@ -153,6 +152,7 @@ static int adsp_init_reserve_memory(struct platform_device *pdev, struct adsp_re
 		return -ENOMEM;
 	}
 	rmem = of_reserved_mem_lookup(node);
+	of_node_put(node);
 	if (!rmem) {
 		pr_info("%s(), cannot lookup reserved memory\n", __func__);
 		return -ENOMEM;
@@ -166,11 +166,17 @@ static int adsp_init_reserve_memory(struct platform_device *pdev, struct adsp_re
 		mem->phys_addr = rmem->base;
 		mem->size = (size_t)rmem->size;
 		/* set mpu of shared memory to emi */
-		adsp_set_emimpu_shared_region();
+		ret = adsp_set_emimpu_shared_region();
+		if (ret)
+			return dev_err_probe(dev, ret, "cannot protect shared memory\n");
 	}
 
 RSV_IOREMAP:
-	mem->virt_addr = ioremap_wc(mem->phys_addr, mem->size);
+	/* MT6895 firmware receives a pair of 32-bit MPU fields. */
+	if (!mem->phys_addr || !mem->size || mem->phys_addr > U32_MAX ||
+	    mem->size > U32_MAX || mem->size - 1 > U32_MAX - mem->phys_addr)
+		return -EINVAL;
+	mem->virt_addr = devm_ioremap_wc(dev, mem->phys_addr, mem->size);
 	if (!mem->virt_addr) {
 		pr_info("%s() ioremap fail\n", __func__);
 		return -ENOMEM;
@@ -185,7 +191,7 @@ int adsp_mem_device_probe(struct platform_device *pdev)
 	enum adsp_reserve_mem_id_t id;
 	struct adsp_reserve_mblock *mem = &adsp_reserve_mem;
 	size_t acc_size = 0;
-	u32 size = 0;
+	u32 size;
 
 	ret = adsp_init_reserve_memory(pdev, mem);
 	if (ret)
@@ -195,14 +201,17 @@ int adsp_mem_device_probe(struct platform_device *pdev)
 		ret = of_property_read_u32(pdev->dev.of_node,
 		      adsp_reserve_mblocks[id].name,
 		      &size);
-		if (!ret)
-			adsp_reserve_mblocks[id].size = (size_t)size;
+		if (ret)
+			return dev_err_probe(&pdev->dev, ret, "missing %s\n",
+					     adsp_reserve_mblocks[id].name);
+		adsp_reserve_mblocks[id].size = size;
 	}
 
 	/* assign to each memory block */
 	for (id = 0; id < ADSP_NUMS_MEM_ID; id++) {
-		if (adsp_reserve_mblocks[id].size == 0)
-			continue;
+		if (ALIGN(adsp_reserve_mblocks[id].size, RSV_BLOCK_ALIGN) >
+		    mem->size - acc_size)
+			return -ENOMEM;
 		adsp_reserve_mblocks[id].phys_addr = mem->phys_addr + acc_size;
 		adsp_reserve_mblocks[id].virt_addr = mem->virt_addr + acc_size;
 		acc_size += ALIGN(adsp_reserve_mblocks[id].size, RSV_BLOCK_ALIGN);
@@ -242,28 +251,15 @@ ssize_t adsp_reserve_memory_dump(char *buffer, int size)
 	return n;
 }
 
-/* Deprecated APIs: only support legacy platform of version 1 */
 void adsp_update_mpu_memory_info(struct adsp_priv *pdata)
 {
-	u32 info[2];
+	struct adsp_mpu_info_t mpu_info;
 
-	info[0] = (u32)adsp_reserve_mem.phys_addr;
-	info[1] = (u32)adsp_reserve_mem.size;
+	mpu_info.share_dram_addr = (u32)adsp_reserve_mem.phys_addr;
+	mpu_info.share_dram_size = (u32)adsp_reserve_mem.size;
 
+	pr_info("[ADSP] mpu info=(0x%x, 0x%x)\n",
+		 mpu_info.share_dram_addr, mpu_info.share_dram_size);
 	adsp_copy_to_sharedmem(pdata, ADSP_SHAREDMEM_MPUINFO,
-			       info, sizeof(info));
-
-	pr_info("[ADSP] mpu info=(0x%x, 0x%x)\n", info[0], info[1]);
-}
-
-/* Deprecated APIs: only support legacy platform of version 1 */
-void adsp_update_c2c_memory_info(struct adsp_priv *pdata)
-{
-	u32 info[2];
-
-	info[0] = (u32)adsp_get_reserve_mem_phys(ADSP_C2C_MEM_ID);
-	info[1] = (u32)adsp_get_reserve_mem_size(ADSP_C2C_MEM_ID);
-
-	adsp_copy_to_sharedmem(pdata, ADSP_SHAREDMEM_C2C_BUFINFO,
-			       info, sizeof(info));
+		&mpu_info, sizeof(struct adsp_mpu_info_t));
 }

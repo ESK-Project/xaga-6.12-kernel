@@ -80,6 +80,7 @@ config MTK_LOW_BATTERY_POWER_THROTTLING
 	tristate "MTK low battery throttle"
 	select MTK_POWER_THROTTLING_COMMON
 	select PMIC_LBAT_SERVICE
+	select PMIC_LVSYS_NOTIFY
 	help
 	  For MediaTek low battery power throttling.
 	  Power throttle when battery voltage lower than some threshold.

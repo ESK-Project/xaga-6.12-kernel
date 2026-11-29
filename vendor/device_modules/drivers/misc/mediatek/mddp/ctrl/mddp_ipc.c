@@ -5,6 +5,7 @@
  * Copyright (c) 2020 MediaTek Inc.
  */
 
+#include <linux/build_bug.h>
 #include <linux/delay.h>
 #include <linux/kthread.h>
 #include <linux/sched/signal.h>
@@ -14,6 +15,15 @@
 #include "mddp_sm.h"
 
 #include "mtk_ccci_common.h"
+
+/* Keep the original MT6895/MD6298 v2 shared-memory wire layout. */
+static_assert(__MDDP_VERSION__ == 2);
+static_assert(MDDP_MD_SMEM_USER_SYS_STAT_SYNC == 4);
+static_assert(sizeof(struct wfpm_enable_md_func_req_t) == 4);
+static_assert(sizeof(struct wfpm_smem_info_t) == 12);
+static_assert(sizeof(struct mddpw_net_stat_t) == 48);
+static_assert(sizeof(struct mddpw_net_stat_ext_t) == 720);
+static_assert(sizeof(struct mddpw_sys_stat_t) == 48);
 
 #define LLS_SMEM_SIZE (44*1024)
 //------------------------------------------------------------------------------
@@ -81,16 +91,24 @@ static int32_t mddp_ipc_md_smem_layout_config(void)
 
 	// Adjust offset of wfpm share memory
 	smem_user_num = MDDP_MD_SMEM_USER_SYS_STAT_SYNC + 1;
-	if (smem_total_len >= LLS_SMEM_SIZE) {
+	lls_mem_exist = 0;
+	if (!mddp_is_legacy_md() && smem_total_len >= LLS_SMEM_SIZE) {
 		smem_user_num = MDDP_MD_SMEM_USER_NUM;
 		lls_mem_exist = 1;
 	}
 
+	/* Validate the complete MD-owned region before clearing any entry. */
 	for (i = 0; i < smem_user_num; i++) {
 		entry = &smem_info_s[i];
+		if (entry->size > smem_total_len - total_len) {
+			smem_user_num = 0;
+			return -EINVAL;
+		}
 		entry->offset = total_len;
 		total_len += entry->size;
-
+	}
+	for (i = 0; i < smem_user_num; i++) {
+		entry = &smem_info_s[i];
 		if (entry->size > 0)
 			memset(addr + entry->offset, 0, entry->size);
 	}
@@ -224,7 +242,7 @@ int32_t wfpm_ipc_get_smem_list(void **smem_info_base, uint32_t *smem_num)
 	*smem_info_base = &smem_info_s;
 	*smem_num = smem_user_num;
 
-	return 0;
+	return smem_user_num ? 0 : -EINVAL;
 }
 
 int32_t mddp_ipc_get_md_smem_by_id(enum mddp_md_smem_user_id_e app_id,
@@ -233,13 +251,20 @@ int32_t mddp_ipc_get_md_smem_by_id(enum mddp_md_smem_user_id_e app_id,
 	struct wfpm_smem_info_t    *smem_entry;
 	uint32_t                    smem_total_len;
 
+	*smem_addr = NULL;
+	*smem_size = 0;
+	*smem_attr = 0;
+	if ((uint32_t)app_id >= smem_user_num)
+		return -EINVAL;
+
 	smem_entry = &smem_info_s[app_id];
 	*smem_attr = smem_entry->attribute;
 	*smem_size = smem_entry->size;
 
 	*smem_addr = (uint8_t *)get_smem_start_addr(SMEM_USER_RAW_USB, &smem_total_len);
 
-	if (!(*smem_addr))
+	if (!(*smem_addr) || smem_entry->offset > smem_total_len ||
+	    smem_entry->size > smem_total_len - smem_entry->offset)
 		return -EINVAL;
 
 	*smem_addr += smem_entry->offset;

@@ -34,6 +34,8 @@ spmi-mtk-pmif-vendor.ko
 mtk-spmi-pmic.ko
 mtk-pmic-wrap.ko
 mtk-pmic-keys-vendor.ko
+# Xaga volume-down is on the SoC keypad; load it in Android and Recovery.
+mtk-kpd.ko
 
 # SoC devinfo supplies the display segment and USB calibration cells.
 mtk-devinfo.ko
@@ -158,6 +160,8 @@ mtk_sec_heap.ko
 trusted_mem.ko
 mmprofile.ko
 tinysys-scmi.ko
+# Shared gesture/HAL state is required before both l16 panels and the NVT module.
+xiaomi_touch.ko
 nt36672c.ko
 hf_manager.ko
 # ---- 充电全栈 ----

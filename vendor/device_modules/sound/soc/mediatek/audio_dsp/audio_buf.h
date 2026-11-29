@@ -71,13 +71,19 @@ struct audio_buffer {
 
 struct audio_hw_buffer {
 	struct audio_buffer aud_buffer;
-	char hw_buffer;
-	char audio_memiftype;   /*DL 1,2,3 */
-	char irq_num; /* irq with this hw buffer */
-	char memory_type; /* sram,dram */
-	int counter;
-	char ignore_irq;
+	int hw_buffer;
+	int audio_memiftype;   /*DL 1,2,3 */
+	int irq_num; /* irq with this hw buffer */
+	int memory_type; /* sram,dram */
+	int ignore_irq;
 };
+
+#if defined(__linux__)
+/* MT6895 HIFI3 firmware consumes this 104-byte shared-memory ABI. */
+static_assert(sizeof(struct audio_hw_buffer) == 104);
+static_assert(offsetof(struct audio_hw_buffer, hw_buffer) == 80);
+static_assert(offsetof(struct audio_hw_buffer, ignore_irq) == 96);
+#endif
 
 struct audiohw_buffer_ops {
 	unsigned int (*hwbuf_getcur)(struct audio_hw_buffer *audio_hw_buffer);
@@ -240,7 +246,7 @@ int set_audiobuffer_attribute(struct audio_hw_buffer *audio_buf,
 void RingBuf_copyFromUserLinear(struct RingBuf *RingBuf1, void __user *buf,
 				unsigned int count);
 
-void ringbuf_copyto_user_linear(struct iov_iter *buf, struct RingBuf *RingBuf1,
+int ringbuf_copyto_user_linear(struct iov_iter *buf, struct RingBuf *RingBuf1,
 			  unsigned int count);
 #endif
 
