@@ -208,7 +208,8 @@ do_vendor_dlkm() {
       [ -n "$MKFS_EROFS" ] || die "缺少 mkfs.erofs"
       rm -f "$img"
       log "  mkfs.erofs -z$EROFS_COMPRESS -b4096"
-      "$MKFS_EROFS" -z "$EROFS_COMPRESS" -b 4096 -T 0 --mount-point=/vendor_dlkm "$img" "$root" >/dev/null
+      "$MKFS_EROFS" -z "$EROFS_COMPRESS" -b 4096 -T 0 --mount-point=/vendor_dlkm \
+        --file-contexts="$WS/scripts/vendor-dlkm-file-contexts" "$img" "$root" >/dev/null
       ;;
     ext4)
       local bytes mib_need blocks
