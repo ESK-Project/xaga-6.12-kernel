@@ -1,0 +1,49 @@
+// SPDX-License-Identifier: (GPL-2.0 OR MIT)
+
+#include "xaga-mt6895-root.dtsi"
+#include "xaga-mt6895-thermal.dtsi"
+
+/* LK and the legacy overlay own the DSI graph and its endpoint phandles. */
+&dsi0 {
+	/delete-node/ ports;
+
+	panel1@0 {
+		/delete-node/ port;
+	};
+
+	panel2@0 {
+		/delete-node/ port;
+	};
+};
+
+/delete-node/ &gate_ic;
+
+/* The legacy overlay supplies the touch device and its pinctrl states. */
+&spi2 {
+	#address-cells = <1>;
+	#size-cells = <0>;
+
+	novatek@0 {
+		reg = <0>;
+		spi-cs-setup-delay-ns = <1000>;
+		spi-cs-hold-delay-ns = <1000>;
+		spi-cs-inactive-delay-ns = <1000>;
+	};
+};
+
+&ssusb {
+	phys = <&u2port0 PHY_TYPE_USB2>;
+};
+
+&u3port0 {
+	status = "disabled";
+};
+
+&pmic_adc {
+	xaga,legacy-vin3;
+
+	/* The existing vin3-100k channel serves the legacy thermistor. */
+	vin3_open {
+		status = "disabled";
+	};
+};

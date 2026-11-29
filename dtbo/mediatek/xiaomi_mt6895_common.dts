@@ -1079,6 +1079,13 @@
 		dma-ranges = <0x0 0x0 0x0 0x0 0x10 0x0>;
 		ranges;
 
+#ifdef XAGA_LEGACY_DTBO
+		/* libfdt can match /soc/gpio to gpio@10005000. Keep the exact node first. */
+		gpio_usage_mapping:gpio {
+			compatible = "mediatek,gpio_usage_mapping";
+		};
+#endif
+
 		performance: performance-controller@0011bc00 {
 			compatible = "mediatek,cpufreq-hw";
 			reg = <0 0x0011bc10 0 0x120>,
@@ -1436,9 +1443,11 @@
 				"infra-ccif2-md";
 		};
 
+#ifndef XAGA_LEGACY_DTBO
 		gpio_usage_mapping:gpio {
 			compatible = "mediatek,gpio_usage_mapping";
 		};
+#endif
 		radio_md_cfg:radio_md_cfg {
 			compatible = "mediatek,radio_md_cfg";
 		};

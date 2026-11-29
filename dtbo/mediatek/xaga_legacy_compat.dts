@@ -1,0 +1,4 @@
+// SPDX-License-Identifier: (GPL-2.0 OR MIT)
+#define XAGA_LEGACY_DTBO
+#include "xiaomi_mt6895_common.dts"
+#include "xaga-legacy-compat.dtsi"

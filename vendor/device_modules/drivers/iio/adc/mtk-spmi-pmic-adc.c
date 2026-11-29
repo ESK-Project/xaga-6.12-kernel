@@ -44,6 +44,7 @@
 
 #define DT_CHANNEL_CONVERT(val)		((val) & 0xFF)
 #define DT_PURES_CONVERT(val)		(((val) & 0xFF00) >> 8)
+#define XAGA_LEGACY_AUXADC_VIN3		0x15
 
 struct pmic_adc_device {
 	struct device *dev;
@@ -52,6 +53,7 @@ struct pmic_adc_device {
 	struct iio_chan_spec *iio_chans;
 	unsigned int nchannels;
 	const struct auxadc_info *info;
+	bool legacy_vin3;
 	struct regulator *isink_load;
 	int imix_r;
 	int imp_curr;
@@ -686,9 +688,13 @@ err:
 static int pmic_adc_fwnode_xlate(struct iio_dev *indio_dev,
 			     const struct fwnode_reference_args *iiospec)
 {
+	struct pmic_adc_device *adc_dev = iio_priv(indio_dev);
 	int i;
 	int channel = DT_CHANNEL_CONVERT(iiospec->args[0]);
 	int channel2 = DT_PURES_CONVERT(iiospec->args[0]);
+
+	if (adc_dev->legacy_vin3 && channel == XAGA_LEGACY_AUXADC_VIN3)
+		channel = AUXADC_VIN3;
 
 	for (i = 0; i < indio_dev->num_channels; i++) {
 		if (indio_dev->channels[i].channel == channel &&
@@ -1007,6 +1013,8 @@ static int pmic_adc_probe(struct platform_device *pdev)
 	adc_dev->regmap = dev_get_regmap(pdev->dev.parent, NULL);
 	mutex_init(&adc_dev->lock);
 	adc_dev->info = of_device_get_match_data(&pdev->dev);
+	adc_dev->legacy_vin3 = adc_dev->info == &mt6363_info &&
+			     of_property_read_bool(node, "xaga,legacy-vin3");
 
 	ret = auxadc_parse_dt(adc_dev, node);
 	if (ret) {
