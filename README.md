@@ -88,6 +88,9 @@ xaga 相关设备树文件（位于 `dtbo/mediatek/`）：
 `xaga-mt6895-root.dtsi`、`xaga-mt6895-thermal.dtsi`、`xaga-mt6895-touch.dtsi`、
 `xiaomi-mt6895-xaga-display.dtsi`、`xaga_mt6895_camera_v4l2.dtsi`、`cust_xaga.dtsi` 等。
 
+See [Xaga legacy DTBO](docs/12-legacy-dtbo.md) to build and validate the
+6.12 base DTB for the original 5.10 overlay.
+
 ## 快速开始
 
 ### 依赖

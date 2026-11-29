@@ -31,6 +31,7 @@
 #   ./scripts/pack-vendor-boot-xaga.sh pack -o vendor_boot.img \
 #         [--dtb <fdt>] [--ramdisk <lz4>] [--bootconfig <file>] [--cmdline "..."|--cmdline-file <f>]
 #   ./scripts/pack-vendor-boot-xaga.sh check <vendor_boot.img>
+#   ./scripts/pack-vendor-boot-xaga.sh legacy STOCK_VBOOT DTB STAGE1_FILES KERNEL_RELEASE_FILE OUTPUT
 #
 # 只给 --dtb（不给 ramdisk）就是「只带 DTB + cmdline」的最小 vendor_boot，
 # 配合 boot.img 里的自定义 initramfs 使用（这时不需要 Android 的 vendor ramdisk）。
@@ -170,8 +171,9 @@ do_pack() {
 # ---------------------------------------------------------------------------
 do_check() {
   local img=$1
-  python3 - "$img" <<'PY'
+  PYTHONPATH="$WS/scripts" python3 - "$img" <<'PY'
 import struct, sys
+from mkdtimg import DT_TABLE_MAGIC, FDT_MAGIC, entry_payload, read_table
 img = sys.argv[1]
 d = open(img, 'rb').read()
 if d[:8] != b'VNDRBOOT':
@@ -188,8 +190,8 @@ end = bcoff + bcsize
 print(f'  header_version {hv} page {page} header_size {hsize}')
 print(f'  kernel {hex(kaddr)} ramdisk {hex(raddr)} tags {hex(struct.unpack_from("<I", d, 2076)[0])} dtb {hex(dtbaddr)}')
 print(f'  vendor_ramdisk {vrsize}B @{off}')
-print(f'  dtb           {dtbsize}B @{doff}  magic={d[doff:doff+4].hex()} '
-      f'{"(裸 FDT OK)" if d[doff:doff+4] == b"\xd0\x0d\xfe\xed" else "(!! 不是 FDT)"}')
+dtb = d[doff:doff+dtbsize]
+print(f'  dtb           {dtbsize}B @{doff}  magic={dtb[:4].hex()}')
 print(f'  vrt           {vrtsize}B @{voff}  entries={vrtnum} entry_size={vrtsz}')
 print(f'  bootconfig    {bcsize}B @{bcoff}')
 print(f'  file size     {len(d)}  content end {end}  trailing {len(d)-end}')
@@ -208,13 +210,16 @@ if vrtnum and vrtsize:
     else:
         print('  ✓ vrt 与 header 自洽')
 if dtbsize:
-    if not d[doff:doff+4] == b'\xd0\x0d\xfe\xed':
-        ok = False
-    fs = struct.unpack('>I', d[doff+4:doff+8])[0]
-    if fs != dtbsize:
-        ok = False; print(f'  ERROR: FDT totalsize {fs} != dtb_size {dtbsize}')
-    else:
+    magic, fs = struct.unpack_from('>II', dtb)
+    if magic == DT_TABLE_MAGIC:
+        header, entries = read_table(dtb)
+        for entry in entries:
+            entry_payload(dtb, header[-1], entry)
+        print(f'  ✓ DT table: {len(entries)} entries')
+    elif magic == FDT_MAGIC and fs == dtbsize:
         print('  ✓ dtb 段大小与 FDT totalsize 一致')
+    else:
+        ok = False; print(f'  ERROR: invalid DTB section ({magic:#x}, {fs} bytes)')
 sys.exit(0 if ok else 1)
 PY
 }
@@ -222,6 +227,8 @@ PY
 case "${1:-}" in
   extract) shift; [ $# -ge 2 ] || die "用法: $0 extract <partition_dump> <outdir>"; do_extract "$@" ;;
   pack)    shift; do_pack "$@" ;;
+  legacy)  shift; [ $# -eq 5 ] || die "legacy STOCK_VBOOT DTB STAGE1_FILES KERNEL_RELEASE_FILE OUTPUT"
+           python3 "$WS/scripts/pack-vendor-boot-legacy.py" "$@" ;;
   check)   shift; [ -f "${1:-}" ] || die "用法: $0 check <vendor_boot.img>"; echo "== $(basename "$1")"; do_check "$1" && echo "  ✓ 校验通过" ;;
   *)
     sed -n '2,40p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'

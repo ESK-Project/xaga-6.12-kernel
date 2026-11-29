@@ -20,6 +20,7 @@
 #   SKIP_VENDOR=1 ./build-all.sh   # skip the (slow) vendor module build
 #   SKIP_KERNEL=1 ./build-all.sh   # packaging only
 #   STOCK_VBOOT=/path/vendor_boot.img ./build-all.sh
+#   STOCK_VBOOT=/path/vendor_boot.img STOCK_BOOT=/path/boot.img ./build-all.sh legacy
 #
 # Environment:
 #   CLANG          toolchain root           (default /usr = host clang)
@@ -37,71 +38,221 @@ cd "$WS"
 export CLANG=${CLANG:-/usr}
 export JOBS=${JOBS:-$(nproc)}
 OUT=${OUT:-$WS/out}
-IMAGES_OUT=${IMAGES_OUT:-$OUT/images}
 STOCK_VBOOT=${STOCK_VBOOT:-$WS/../hw/xagapro/vendor_boot_a.orig.img}
-VBOOT_WORK=${VBOOT_WORK:-$IMAGES_OUT/work/vboot-stock}
 
-say() { printf '\n\033[1;36m== %s\033[0m\n' "$*"; }
-ok()  { printf '\033[1;32m   OK\033[0m %s\n' "$*"; }
-die() { printf '\033[1;31mERROR:\033[0m %s\n' "$*" >&2; exit 1; }
+say() {
+    printf '\n\033[1;36m== %s\033[0m\n' "$*"
+}
 
-[ -x "$CLANG/bin/clang" ] || die "no clang at $CLANG/bin/clang (set CLANG=...)"
-mkdir -p "$IMAGES_OUT"
+ok() {
+    printf '\033[1;32m   OK\033[0m %s\n' "$*"
+}
 
-# --- 1. kernel config ----------------------------------------------------------
-if [ "${SKIP_KERNEL:-0}" != "1" ]; then
-    say "1/8 kernel defconfig (gki + mgk + mt6895 + xaga + sign + bringup)"
-    ./scripts/build.sh defconfig >/dev/null
-    ok "$(grep -c '=y$' "$OUT/.config") =y / $(grep -c '=m$' "$OUT/.config") =m"
+die() {
+    printf '\033[1;31mERROR:\033[0m %s\n' "$*" >&2
+    exit 1
+}
 
-    # --- 2. kernel -------------------------------------------------------------
-    say "2/8 kernel Image + in-tree modules"
-    ./scripts/build.sh kernel
-    ok "Image $(stat -c%s "$OUT/arch/arm64/boot/Image" 2>/dev/null || echo '?') bytes"
-else
-    say "1-2/8 kernel: skipped (SKIP_KERNEL=1)"
+build_kernel() {
+    if [ "${SKIP_KERNEL:-0}" != "1" ]; then
+        say "1/8 kernel defconfig (gki + mgk + mt6895 + xaga + sign + bringup)"
+        ./scripts/build.sh defconfig >/dev/null
+        ok "$(grep -c '=y$' "$OUT/.config") =y / $(grep -c '=m$' "$OUT/.config") =m"
+
+        # --- 2. kernel -------------------------------------------------------------
+        say "2/8 kernel Image + in-tree modules"
+        ./scripts/build.sh kernel
+        ok "Image $(stat -c%s "$OUT/arch/arm64/boot/Image" 2>/dev/null || echo '?') bytes"
+    else
+        say "1-2/8 kernel: skipped (SKIP_KERNEL=1)"
+    fi
+}
+
+report_layers() {
+    local layers=$1
+    local first_stage second_stage
+
+    first_stage=$(wc -l < "$layers/stage1.names")
+    second_stage=$(wc -l < "$layers/stage2.names")
+    ok "stage1 $first_stage / stage2 $second_stage modules"
+}
+
+report_images() {
+    local image path size digest
+
+    say "8/8 outputs in $IMAGES_OUT"
+    printf '   %-18s %12s  %s\n' image bytes sha256
+    for image in "$@"; do
+        path=$IMAGES_OUT/$image
+        if [ ! -f "$path" ]; then
+            continue
+        fi
+        size=$(stat -c%s "$path")
+        digest=$(sha256sum "$path" | cut -c1-16)
+        printf '   %-18s %12s  %s\n' "$image" "$size" "$digest"
+    done
+}
+
+verify_legacy_module_versions() (
+    local release=$1
+    local check_root module_dir module log
+
+    check_root=$(mktemp -d "$IMAGES_OUT/module-check.XXXXXX")
+    trap 'rm -rf "$check_root"' EXIT
+    module_dir=$check_root/lib/modules/$release
+    log=$IMAGES_OUT/module-versions.log
+
+    mkdir -p "$module_dir/extra"
+    cp "$OUT"/modules.builtin* "$OUT/modules.order" "$module_dir/"
+    while IFS= read -r module; do
+        ln -s "$module" "$module_dir/extra/"
+    done < <(cat "$LAYERS/stage1.files" "$LAYERS/stage2.files")
+
+    depmod -n -e -E "$OUT/Module.symvers" -b "$check_root" "$release" \
+        >/dev/null 2>"$log"
+    if [ -s "$log" ]; then
+        cat "$log" >&2
+        die "Module ABI check failed"
+    fi
+)
+
+build_legacy_vendor_modules() {
+    local dir
+    local -a module_dirs=(
+        drivers/spi
+        drivers/tee/teei/520
+        drivers/misc/mediatek/geniezone
+        drivers/misc/mediatek/trusted_mem
+        drivers/misc/mediatek/cmdq/mailbox
+        drivers/dma-buf/heaps
+    )
+
+    MAKEFLAGS="${MAKEFLAGS:-} DEVICE_MODULES_FOLDER=$WS/vendor/device_modules" \
+        ./scripts/build.sh vendor
+    for dir in "${module_dirs[@]}"; do
+        ./scripts/build-vendor-one.sh "$dir"
+    done
+}
+
+build_legacy() {
+    local release_file release boot_work dtb
+
+    export OUT
+    export IMAGES_OUT=${IMAGES_OUT:-$OUT/images/legacy}
+    export LAYERS=${LAYERS:-$IMAGES_OUT/layers}
+    export POOL=$OUT/vb-modules
+
+    if [ ! -f "$STOCK_VBOOT" ]; then
+        die "Legacy packaging requires STOCK_VBOOT=/path/vendor_boot.img"
+    fi
+    if [ -z "${BOOT_RAMDISK:-}" ]; then
+        STOCK_BOOT=${STOCK_BOOT:-$(dirname "$STOCK_VBOOT")/boot.img}
+        if [ ! -f "$STOCK_BOOT" ]; then
+            die "Legacy packaging requires STOCK_BOOT or BOOT_RAMDISK"
+        fi
+    fi
+
+    mkdir -p "$IMAGES_OUT"
+    build_kernel
+
+    if [ "${SKIP_VENDOR:-0}" != 1 ]; then
+        say "3/8 vendor modules"
+        build_legacy_vendor_modules
+        ok "vendor build done"
+    else
+        say "3/8 vendor modules: skipped (SKIP_VENDOR=1)"
+    fi
+
+    say "4/8 module pool + first/second stage split"
+    release_file=$OUT/include/config/kernel.release
+    release=$(cat "$release_file")
+    case "$release" in
+        6.12|6.12.*|6.12-*)
+            ;;
+        *)
+            die "Expected 6.12 kernel release in $release_file"
+            ;;
+    esac
+    MODULE_OUT="$OUT" MODULE_RELEASE="$release" ./scripts/refresh-pool.sh
+    if [ "${SKIP_VENDOR:-0}" != 1 ]; then
+        ./scripts/build-gpu.sh
+        ./scripts/build-nfc.sh
+    fi
+    ./scripts/pack-all.sh layers
+    ./scripts/pack-all.sh verify
+    verify_legacy_module_versions "$release"
+    report_layers "$LAYERS"
+
+    say "5/8 stock GKI boot ramdisk"
+    if [ -z "${BOOT_RAMDISK:-}" ]; then
+        boot_work=$IMAGES_OUT/work/stock-boot
+        "${UNPACK_BOOTIMG:-unpack_bootimg}" --boot_img "$STOCK_BOOT" --out "$boot_work" >/dev/null
+        BOOT_RAMDISK=$boot_work/ramdisk
+    fi
+    if [ ! -s "$BOOT_RAMDISK" ]; then
+        die "Missing GKI ramdisk: $BOOT_RAMDISK"
+    fi
+    ok "$BOOT_RAMDISK $(stat -c%s "$BOOT_RAMDISK") bytes"
+
+    say "6/8 device tree (legacy base DTB)"
+    KBOUT="$OUT" OUT="$OUT/dtb" ./scripts/dtb.sh legacy
+    dtb=$OUT/dtb/xaga_legacy_compat.dtb
+
+    say "7/8 pack images"
+    BOOT_RAMDISK="$BOOT_RAMDISK" ./scripts/pack-all.sh boot >/dev/null
+    ok "boot.img $(stat -c%s "$IMAGES_OUT/boot.img") bytes"
+
+    NM="${NM:-$CLANG/bin/llvm-nm}" ./scripts/pack-vendor-boot-xaga.sh legacy \
+        "$STOCK_VBOOT" "$dtb" "$LAYERS/stage1.files" "$release_file" \
+        "$IMAGES_OUT/vendor_boot.img"
+    ok "vendor_boot.img $(stat -c%s "$IMAGES_OUT/vendor_boot.img") bytes"
+
+    ./scripts/pack-all.sh vendor_dlkm
+    ok "vendor_dlkm.img $(stat -c%s "$IMAGES_OUT/vendor_dlkm.img") bytes"
+    report_images boot.img vendor_boot.img vendor_dlkm.img
+}
+
+if [ ! -x "$CLANG/bin/clang" ]; then
+    die "no clang at $CLANG/bin/clang (set CLANG=...)"
 fi
 
-# --- 3. vendor device modules --------------------------------------------------
-if [ "${SKIP_VENDOR:-0}" != "1" ]; then
-    say "3/8 vendor modules (vendor/device_modules, two passes)"
+if [ "${1:-}" = legacy ]; then
+    build_legacy
+    exit 0
+fi
+
+IMAGES_OUT=${IMAGES_OUT:-$OUT/images}
+VBOOT_WORK=${VBOOT_WORK:-$IMAGES_OUT/work/vboot-stock}
+mkdir -p "$IMAGES_OUT"
+build_kernel
+
+say "3/8 vendor modules (vendor/device_modules, two passes)"
+if [ "${SKIP_VENDOR:-0}" != 1 ]; then
     ./scripts/build.sh vendor
     ok "vendor build done"
 else
-    say "3/8 vendor modules: skipped (SKIP_VENDOR=1)"
+    say "vendor modules: skipped (SKIP_VENDOR=1)"
 fi
 
-# --- 4. module pool + two-stage split -----------------------------------------
 say "4/8 module pool + first/second stage split"
 ./scripts/refresh-pool.sh
 ./scripts/pack-all.sh layers
-ok "stage1 $(wc -l < "$IMAGES_OUT/layers/stage1.names") / stage2 $(wc -l < "$IMAGES_OUT/layers/stage2.names") modules"
+report_layers "${LAYERS:-$IMAGES_OUT/layers}"
 
-# --- 5. initramfs --------------------------------------------------------------
-# Built from initramfs/ (busybox + adbd + our init).  Its Makefile copies every
-# pool module into /lib/modules and writes etc/modules.load from stage1.names,
-# so this must run after step 4.
 say "5/8 initramfs (init + busybox/adbd + modules)"
 make -C initramfs
-ok "initramfs/initramfs.cpio.lz4 $(stat -c%s initramfs/initramfs.cpio.lz4) bytes"
+BOOT_RAMDISK=$WS/initramfs/initramfs.cpio.lz4
+ok "$BOOT_RAMDISK $(stat -c%s "$BOOT_RAMDISK") bytes"
 
-# --- 6. device tree ------------------------------------------------------------
 say "6/8 device tree (base dtb + xaga.dtbo) + overlay check"
 ./scripts/dtb.sh all >/dev/null
 ./scripts/check-dtb.sh | tail -3
 ok "dtb $(stat -c%s ../out/dtb/xiaomi_mt6895_common.dtb) / dtbo $(stat -c%s ../out/dtb/xaga.dtbo) bytes"
 
-# --- 7. images -----------------------------------------------------------------
 say "7/8 pack images"
-
-# boot.img: kernel + our own initramfs (not the stock Android GKI ramdisk)
-BOOT_RAMDISK=$WS/initramfs/initramfs.cpio.lz4 \
-    ./scripts/pack-all.sh boot >/dev/null
+BOOT_RAMDISK="$BOOT_RAMDISK" ./scripts/pack-all.sh boot >/dev/null
 ok "boot.img $(stat -c%s "$IMAGES_OUT/boot.img") bytes"
 
-# vendor_boot.img: stock skeleton + OUR base DTB (raw FDT, not dt_table).
-# Stock ramdisk / bootconfig / cmdline are reused byte-identically; only the
-# dtb slot and the appended console args differ.
 if [ -f "$STOCK_VBOOT" ]; then
     ./scripts/pack-vendor-boot-xaga.sh extract "$STOCK_VBOOT" "$VBOOT_WORK" >/dev/null
     VENDOR_CMDLINE=${VENDOR_CMDLINE:-"$(cat "$VBOOT_WORK/cmdline.txt") console=tty0 ignore_loglevel"}
@@ -116,25 +267,15 @@ else
     echo "   WARN: STOCK_VBOOT=$STOCK_VBOOT not found, skipping vendor_boot"
 fi
 
-# dtbo.img: page size 4096 to match the stock dt_table
 DTB_TABLE_PAGE=4096 ./scripts/pack-all.sh dtbo >/dev/null
 ok "dtbo.img $(stat -c%s "$IMAGES_OUT/dtbo.img") bytes"
 
-# vendor_dlkm.img: second-stage modules (EROFS). Only needed when a userspace
-# init loads them; our initramfs ships every module in boot.img.
 ./scripts/pack-all.sh vendor_dlkm >/dev/null 2>&1 || true
 if [ -f "$IMAGES_OUT/vendor_dlkm.img" ]; then
     ok "vendor_dlkm.img $(stat -c%s "$IMAGES_OUT/vendor_dlkm.img") bytes"
 fi
 
-# --- 8. report -----------------------------------------------------------------
-say "8/8 outputs in $IMAGES_OUT"
-printf '   %-18s %12s  %s\n' image bytes sha256
-for f in boot.img vendor_boot.img dtbo.img vendor_dlkm.img; do
-    [ -f "$IMAGES_OUT/$f" ] || continue
-    printf '   %-18s %12s  %s\n' "$f" "$(stat -c%s "$IMAGES_OUT/$f")" \
-        "$(sha256sum "$IMAGES_OUT/$f" | cut -c1-16)"
-done
+report_images boot.img vendor_boot.img dtbo.img vendor_dlkm.img
 
 cat <<EOF
 

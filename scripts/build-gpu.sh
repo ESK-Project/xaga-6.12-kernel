@@ -37,7 +37,9 @@ MMP_UNUSED=src
 if grep -q '^CONFIG_MTK_MMPROFILE_SUPPORT=y$' "$OUT/.config"; then
   MMP_UNUSED=dummy
 fi
-SYMS=$(find "$DM" -name Module.symvers ! -path "$DM/drivers/misc/mediatek/mmp/$MMP_UNUSED/*" -print | tr '\n' ' ')
+SYMS=$(mktemp "$OUT/xaga-gpu-exports.XXXXXX")
+trap 'rm -f "$SYMS"' EXIT
+python3 "$WS/scripts/vendor-symbols.py" "$DM" "$OUT" "$SUPPORT" "$MMP_UNUSED" > "$SYMS"
 "${KM[@]}" M="$SUPPORT" modules KBUILD_EXTRA_SYMBOLS="$SYMS" \
   KCFLAGS="-I$A16W/include -I$MALI/include -I$DM/include -DCONFIG_MALI_MTK_GPU_PROTECTED_MEMORY_SUPPORT=1"
 
@@ -54,8 +56,9 @@ while IFS= read -r option; do
 done < <(cat "$A16W/config/fragment/base.fragment" "$A16W/config/fragment/mt6895.fragment")
 CONFIGS+=(CONFIG_MALI_MIDGARD=m CONFIG_MALI_PLATFORM_NAME=mt6895 CONFIG_MALI_KUTF=n CONFIG_LARGE_PAGE_SUPPORT=y)
 DEFS+=(-DCONFIG_MALI_MIDGARD=1 -DCONFIG_LARGE_PAGE_SUPPORT=1 "-DCONFIG_MALI_PLATFORM_NAME='\"mt6895\"'")
+python3 "$WS/scripts/vendor-symbols.py" "$DM" "$OUT" "$MALI" "$MMP_UNUSED" > "$SYMS"
 "${KM[@]}" M="$MALI" modules "${CONFIGS[@]}" \
-  EXTRA_CFLAGS="${DEFS[*]}" KBUILD_EXTRA_SYMBOLS="$SYMS $SUPPORT/Module.symvers"
+  EXTRA_CFLAGS="${DEFS[*]}" KBUILD_EXTRA_SYMBOLS="$SYMS"
 
 mkdir -p "$OUT/vb-modules"
 for ko in \

@@ -10,7 +10,9 @@ python3 - <<'PY'
 import os,subprocess,shutil
 WS=os.getcwd()
 STRIP=os.environ.get('STRIP') or shutil.which('llvm-strip') or 'llvm-strip'   # XAGA-PORT: 宿主工具链优先
-out=os.path.join(WS,'out/vb-modules')
+module_out=os.environ.get('MODULE_OUT', 'out')
+release=os.environ.get('MODULE_RELEASE')
+out=os.path.join(WS,module_out,'vb-modules')
 shutil.rmtree(out,ignore_errors=True); os.makedirs(out,exist_ok=True)
 
 BAD=('/vb-modules/','/staging/','/dummy/','out/images/','out/depmod-test/','/.tmp_','/modules-bak/')
@@ -22,13 +24,20 @@ def priority(path):
     return 2
 
 best={}
-for base in ('vendor','out'):
+for base in ('vendor',module_out):
     for root,_,fs in os.walk(base):
         r=root.replace(os.sep,'/')+'/'
-        if any(b in r for b in BAD): continue
+        if any(b in r for b in BAD) or (base == module_out and r.startswith(f'{module_out}/images/')):
+            continue
         for f in fs:
             if not f.endswith('.ko') or f.endswith('-test.ko'): continue
+            if release and '-test-' in f: continue
             p=os.path.join(root,f); m=os.path.getmtime(p)
+            if release:
+                info = subprocess.run(['modinfo', '-F', 'vermagic', p],
+                                      capture_output=True, text=True)
+                if info.returncode or info.stdout.split()[:1] != [release]:
+                    continue
             key=(priority(root),-m)
             if f not in best or key<best[f][0]: best[f]=(key,p)
 
@@ -38,5 +47,5 @@ for f,(k,p) in best.items():
     r=subprocess.run([STRIP,'--strip-debug',p,'-o',dst],capture_output=True)
     if r.returncode!=0: shutil.copy2(p,dst)
     n+=1
-print(f"模块池已重建: {n} 个 .ko -> out/vb-modules")
+print(f"模块池已重建: {n} 个 .ko -> {module_out}/vb-modules")
 PY

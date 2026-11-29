@@ -32,8 +32,9 @@ build() { # $1=src.dts  $2=out
 case "${1:-all}" in
   base)   build xiaomi_mt6895_common.dts xiaomi_mt6895_common.dtb ;;
   xaga)   build xaga.dts xaga.dtbo ;;
+  legacy) build xaga_legacy_compat.dts xaga_legacy_compat.dtb ;;
   all)    build xiaomi_mt6895_common.dts xiaomi_mt6895_common.dtb
           build xaga.dts xaga.dtbo
           ls -la "$OUT"/*.dtb "$OUT"/*.dtbo 2>/dev/null ;;
-  *) echo "usage: $0 {base|xaga|all}"; exit 1 ;;
+  *) echo "usage: $0 {base|xaga|legacy|all}"; exit 1 ;;
 esac

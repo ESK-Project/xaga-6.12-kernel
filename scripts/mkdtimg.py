@@ -32,9 +32,11 @@
 #   mkdtimg.py dump dtbo.img
 # ---------------------------------------------------------------------------
 import argparse
-import os
+import gzip
+from pathlib import Path
 import struct
 import sys
+import zlib
 
 DT_TABLE_MAGIC = 0xD7B7AB1E
 FDT_MAGIC = 0xD00DFEED
@@ -166,40 +168,61 @@ def cmd_create(args):
     return 0
 
 
-def cmd_dump(args):
-    with open(args.image, 'rb') as f:
-        blob = f.read()
+def read_table(blob):
+    """Read an Android DT table, allowing partition padding and image trailers."""
     if len(blob) < DT_TABLE_HEADER_SIZE:
-        die('%s: 文件过小' % args.image)
-    (magic, total_size, header_size, entry_size, count,
-     entries_offset, page_size, version) = struct.unpack(HFMT,
-                                                         blob[:DT_TABLE_HEADER_SIZE])
-    if magic != DT_TABLE_MAGIC:
-        die('%s: magic 0x%08x != 0xd7b7ab1e' % (args.image, magic))
-    print('dt table magic: 0x%08x' % magic)
-    print('total size: %d' % total_size)
-    print('header size: %d' % header_size)
-    print('dt entry size: %d' % entry_size)
-    print('dt entry count: %d' % count)
-    print('dt entries offset: %d' % entries_offset)
-    print('page size: %d' % page_size)
-    print('version: %d' % version)
-    print('dt entries: [')
-    for i in range(count):
-        pos = entries_offset + i * entry_size
-        (dt_size, dt_offset, dt_id, dt_rev,
-         c0, c1, c2, c3) = struct.unpack(EFMT, blob[pos:pos + DT_TABLE_ENTRY_SIZE])
-        print('    entry %d: size %d, offset %d, id 0x%08x, rev 0x%08x, '
-              'custom [0x%08x 0x%08x 0x%08x 0x%08x]'
-              % (i, dt_size, dt_offset, dt_id, dt_rev, c0, c1, c2, c3))
-        hdr = blob[dt_offset:dt_offset + 8]
-        if len(hdr) == 8:
-            fmagic, ftotal = struct.unpack('>II', hdr)
-            state = 'OK' if (fmagic == FDT_MAGIC and ftotal == dt_size) else 'BAD'
-            print('              fdt magic 0x%08x totalsize %d -> %s'
-                  % (fmagic, ftotal, state))
-    print(']')
-    print('file size: %d' % len(blob))
+        raise ValueError('truncated Android DT table header')
+    header = struct.unpack_from(HFMT, blob)
+    magic, total, header_size, entry_size, count, offset, _, version = header
+    if magic != DT_TABLE_MAGIC or version not in (0, 1):
+        raise ValueError(f'unsupported Android DT table magic/version: {magic:#x}/{version}')
+    end = offset + count * entry_size
+    if not (32 <= header_size <= offset <= end <= total <= len(blob) and entry_size >= 32):
+        raise ValueError('invalid Android DT table bounds')
+    entries = [struct.unpack_from(EFMT, blob, offset + i * entry_size) for i in range(count)]
+    for size, start, *_ in entries:
+        if not (end <= start < start + size <= total):
+            raise ValueError('Android DT table payload outside image bounds')
+    return header, entries
+
+
+def entry_payload(blob, version, entry):
+    size, start, _, _, flags, *_ = entry
+    data = blob[start:start + size]
+    compression = flags & 0xf if version == 1 else 0
+    if compression == 1:
+        data = zlib.decompress(data)
+    elif compression == 2:
+        data = gzip.decompress(data)
+    elif compression:
+        raise ValueError(f'unknown Android DT compression {compression}')
+    if len(data) < 40 or struct.unpack_from('>II', data) != (FDT_MAGIC, len(data)):
+        raise ValueError('invalid FDT payload or totalsize in Android DT table')
+    return data
+
+
+def cmd_dump(args):
+    try:
+        blob = Path(args.image).read_bytes()
+        header, entries = read_table(blob)
+        payloads = [entry_payload(blob, header[-1], entry) for entry in entries]
+        if args.extract:
+            args.extract.mkdir(parents=True, exist_ok=True)
+            for i, payload in enumerate(payloads):
+                with (args.extract / f'entry-{i}.dtbo').open('xb') as out:
+                    out.write(payload)
+    except (ValueError, OSError, EOFError, zlib.error) as exc:
+        die(exc)
+    names = ('dt table magic', 'total size', 'header size', 'dt entry size',
+             'dt entry count', 'dt entries offset', 'page size', 'version')
+    for name, value in zip(names, header):
+        print(f'{name}: {value:#010x}' if name == names[0] else f'{name}: {value}')
+    for i, (size, start, dt_id, rev, *custom) in enumerate(entries):
+        fields = ' '.join(f'{value:#010x}' for value in custom)
+        kind = 'flags/custom' if header[-1] else 'custom'
+        print(f'entry {i}: size {size}, offset {start}, id {dt_id:#010x}, rev {rev:#010x}, '
+              f'{kind} [{fields}], FDT {len(payloads[i])} bytes')
+    print(f'file size: {len(blob)}')
     return 0
 
 
@@ -220,6 +243,7 @@ def main(argv):
 
     d = sub.add_parser('dump', help='解析 dtbo.img')
     d.add_argument('image')
+    d.add_argument('--extract', type=Path, metavar='DIR')
     d.set_defaults(func=cmd_dump)
 
     args = ap.parse_args(argv)
