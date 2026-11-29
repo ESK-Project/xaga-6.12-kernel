@@ -38,7 +38,7 @@ import sys
 
 NM = os.environ.get('NM', 'llvm-nm')
 # 测试/验证模块：永远不发布
-TEST_PATTERNS = ['*kunit*', '*-test.ko', '*_test.ko', '*.*test*.ko',
+TEST_PATTERNS = ['*kunit*', '*-test.ko', '*-test-*.ko', '*_test.ko', '*.*test*.ko',
                  'exynos-hvm.ko', 'ptp_kvm.ko', 'trusty-test.ko', 'of_kunit_helpers.ko']
 
 
