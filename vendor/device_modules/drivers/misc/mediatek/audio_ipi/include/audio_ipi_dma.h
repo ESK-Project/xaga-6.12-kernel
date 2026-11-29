@@ -125,7 +125,7 @@ int audio_ipi_dma_drop_region(const uint8_t task,
 
 int audio_ipi_dma_msg_to_hal(struct ipi_msg_t *p_ipi_msg);
 
-size_t audio_ipi_dma_msg_read(void __user *buf, size_t count);
+ssize_t audio_ipi_dma_msg_read(void __user *buf, size_t count);
 
 
 

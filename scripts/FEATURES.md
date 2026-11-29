@@ -37,3 +37,7 @@ python3 scripts/build-feature-module.py --all --baseline "$BASELINE" --label-pre
 3. **重复符号表或错误 SoC 会制造假成功/错误 ABI。** 新入口固定 `MTK_PLATFORM=mt6895`、ARM64/LLVM；不同 recipe 保留最终成功记录中的表顺序，同一路径去重按最后一次出现的位置保留，保持旧 helper 的后表优先语义。排除核心、当前 M 自身和未启用的 MMP 实现；vendor aggregate 仅允许 baseline load 集合中的模块。相同符号出现不同真实 owner 时直接失败；同 owner 后表覆盖的来源写入 metadata。不要混入别的平台表或把任意目录的全部 symvers 无差别拼接。
 
 旧 `build.sh all/vendor` target 的结构保留，其历史两遍构建、整树 aggregate 与重复导出局限仍存在；它们不是此 feature 验收入口。`features` 在生成 include 目录之前 early exec 到新脚本，因此 `features --plan` 没有旧入口的头目录副作用。脚本仅恢复模块构建 recipe。即使 strict modpost 成功，发布前仍必须由 `build-feature-images.py` 对 required ELF 与当前核心 CRC 执行全阶段审计；重建不会自动更新已经 pin 住的 publication hash，也不表示 modem、Wi-Fi/BT、音频或 GNSS 已经通过设备运行验收。
+
+## 当前运行验证状态
+
+此前正常启动已发现 audio IPI 读取未初始化 DMA 等待队列的 Oops，源码现已包含保护修补并通过隔离严格构建与 ABI 检查；尚未打包刷入和实机复测。ADSP-V2 最早初始化失败原因仍待正常启动日志确认。[运行状态与验证边界](../docs/xaga-feature-runtime-status.md)记录已知故障、保护范围和后续证据需求。

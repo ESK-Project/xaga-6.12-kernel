@@ -114,6 +114,7 @@ struct hal_dma_queue_t {
 	struct audio_ringbuf_t dma_data;
 	uint8_t *tmp_buf_d2k;
 	uint8_t *tmp_buf_k2h;
+	bool ready;
 };
 
 
@@ -131,7 +132,14 @@ static bool g_dsp_init_flag[NUM_OPENDSP_TYPE];
 static bool g_region_reg_flag[TASK_SCENE_SIZE];
 static DEFINE_MUTEX(region_lock);
 
-static struct hal_dma_queue_t g_hal_dma_queue;
+/* These must be valid even when no DSP DMA memory is available. */
+static struct hal_dma_queue_t g_hal_dma_queue = {
+	.size = MAX_DSP_MSG_NUM_IN_QUEUE,
+	.queue_lock = __SPIN_LOCK_UNLOCKED(g_hal_dma_queue.queue_lock),
+	.queue_wq = __WAIT_QUEUE_HEAD_INITIALIZER(g_hal_dma_queue.queue_wq),
+};
+/* Serialize buffer lifetime and HAL consumers, never the blocking wait. */
+static DEFINE_MUTEX(hal_dma_lock);
 
 /* audio dsp cache limitation:*/
 /* byte align alignment: scp cm4_a(32), cm4_b(32), audio dsp(128) */
@@ -241,8 +249,7 @@ int init_audio_ipi_dma_by_dsp(const uint32_t dsp_id)
 
 	if (g_dma[dsp_id] != NULL) {
 		pr_info("dsp_id(%u) already init. return", dsp_id);
-		ret = -ENOMEM;
-		goto IPI_DMA_INIT_EXIT;
+		return 0;
 	}
 
 #if !defined(MTK_AUDIO_CM4_DMA_SUPPORT)
@@ -257,6 +264,8 @@ int init_audio_ipi_dma_by_dsp(const uint32_t dsp_id)
 	if (ret != 0 || mem_id == 0xFFFFFFFF || size == 0) {
 		pr_info("dsp_id(%u), mem_id(%u), size(%u) ret %d error!!",
 			dsp_id, mem_id, size, ret);
+		if (!ret)
+			ret = -ENODEV;
 		goto IPI_DMA_INIT_EXIT;
 	}
 
@@ -336,7 +345,12 @@ int init_audio_ipi_dma_by_dsp(const uint32_t dsp_id)
 		goto IPI_DMA_INIT_EXIT;
 	}
 
-	hal_dma_init_msg_queue(&g_hal_dma_queue, dma->size);
+	ret = hal_dma_init_msg_queue(&g_hal_dma_queue, dma->size);
+	if (ret) {
+		gen_pool_destroy(g_dma_pool[dsp_id]);
+		g_dma_pool[dsp_id] = NULL;
+		goto IPI_DMA_INIT_EXIT;
+	}
 	g_dma[dsp_id] = dma;
 
 
@@ -368,16 +382,22 @@ int deinit_audio_ipi_dma_by_dsp(const uint32_t dsp_id)
 	if (g_dma[dsp_id] == NULL)
 		return 0;
 
-	for (i = 0 ; i < TASK_SCENE_SIZE; i++)
-		audio_ipi_dma_free_region(i);
+	/* The HAL queue belongs to all initialized DSPs, not to this one. */
+	for (i = 0; i < NUM_OPENDSP_TYPE; i++)
+		if (i != dsp_id && g_dma[i])
+			break;
+	if (i == NUM_OPENDSP_TYPE)
+		hal_dma_deinit_msg_queue(&g_hal_dma_queue);
+
+	for (i = 0; i < TASK_SCENE_SIZE; i++)
+		if (audio_get_dsp_id(i) == dsp_id)
+			audio_ipi_dma_free_region(i);
 
 	if (g_dma_pool[dsp_id] != NULL) {
 		gen_pool_destroy(g_dma_pool[dsp_id]);
 		g_dma_pool[dsp_id] = NULL;
 	}
 	g_dma[dsp_id] = NULL;
-
-	hal_dma_deinit_msg_queue(&g_hal_dma_queue);
 
 	return 0;
 }
@@ -386,10 +406,8 @@ void deinit_audio_ipi_dma(void)
 {
 	uint32_t dsp_id = 0;
 
-	for (dsp_id = 0; dsp_id < NUM_OPENDSP_TYPE; dsp_id++) {
-		if (is_audio_dsp_support(dsp_id))
-			deinit_audio_ipi_dma_by_dsp(dsp_id);
-	}
+	for (dsp_id = 0; dsp_id < NUM_OPENDSP_TYPE; dsp_id++)
+		deinit_audio_ipi_dma_by_dsp(dsp_id);
 }
 
 int audio_ipi_dma_init_dsp(const uint32_t dsp_id)
@@ -1469,114 +1487,115 @@ static int hal_dma_front(
 static int hal_dma_init_msg_queue(struct hal_dma_queue_t *msg_queue,
 				  const uint32_t size)
 {
-	int i = 0;
 	uint32_t dma_rb_sz = size / 2; /* tmp push-pop ring buffer */
+	uint32_t used;
+	char *dma_buf = NULL, *old_buf = NULL;
+	uint8_t *tmp_buf_d2k = NULL, *tmp_buf_k2h = NULL;
+	unsigned long flags;
+	int ret = 0;
 
-	if (msg_queue == NULL) {
-		pr_info("NULL!! msg_queue: %p", msg_queue);
-		return -EFAULT;
+	if (!msg_queue || !dma_rb_sz)
+		return -EINVAL;
+
+	mutex_lock(&hal_dma_lock);
+	if (msg_queue->ready && dma_rb_sz <= msg_queue->dma_data.size)
+		goto unlock;
+
+	dma_buf = vmalloc(dma_rb_sz);
+	if (!dma_buf) {
+		ret = -ENOMEM;
+		goto unlock;
+	}
+	if (msg_queue->ready) {
+		/* Keep queued messages, payload and waiters when another DSP joins. */
+		spin_lock_irqsave(&msg_queue->queue_lock, flags);
+		smp_store_release(&msg_queue->ready, false);
+		used = audio_ringbuf_count(&msg_queue->dma_data);
+		audio_ringbuf_copy_to_linear(dma_buf, &msg_queue->dma_data, used);
+		old_buf = msg_queue->dma_data.base;
+		msg_queue->dma_data.base = dma_buf;
+		msg_queue->dma_data.read = dma_buf;
+		msg_queue->dma_data.write = dma_buf + used;
+		msg_queue->dma_data.size = dma_rb_sz;
+		smp_store_release(&msg_queue->ready, true);
+		spin_unlock_irqrestore(&msg_queue->queue_lock, flags);
+		vfree(old_buf);
+		goto unlock;
 	}
 
-	if (msg_queue->dma_data.base ||
-	    msg_queue->tmp_buf_d2k ||
-	    msg_queue->tmp_buf_k2h) {
-		pr_info("already init!! %u %u", msg_queue->dma_data.size, size);
-		if (dma_rb_sz > msg_queue->dma_data.size) {
-			vfree(msg_queue->dma_data.base);
-
-			msg_queue->dma_data.size = dma_rb_sz;
-			msg_queue->dma_data.base = vmalloc(dma_rb_sz);
-			msg_queue->dma_data.read = msg_queue->dma_data.base;
-			msg_queue->dma_data.write = msg_queue->dma_data.base;
-		}
-		return 0;
+	tmp_buf_d2k = vmalloc(MAX_DSP_DMA_WRITE_SIZE);
+	tmp_buf_k2h = vmalloc(MAX_DSP_DMA_WRITE_SIZE);
+	if (!tmp_buf_d2k || !tmp_buf_k2h) {
+		vfree(tmp_buf_k2h);
+		vfree(tmp_buf_d2k);
+		vfree(dma_buf);
+		ret = -ENOMEM;
+		goto unlock;
 	}
 
-
-	/* init var */
-	for (i = 0; i < MAX_DSP_MSG_NUM_IN_QUEUE; i++)
-		memset((void *)&msg_queue->msg[i], 0, sizeof(struct ipi_msg_t));
-
-	msg_queue->size = MAX_DSP_MSG_NUM_IN_QUEUE;
+	spin_lock_irqsave(&msg_queue->queue_lock, flags);
 	msg_queue->idx_r = 0;
 	msg_queue->idx_w = 0;
-
-	spin_lock_init(&msg_queue->queue_lock);
-	init_waitqueue_head(&msg_queue->queue_wq);
-
 	msg_queue->dma_data.size = dma_rb_sz;
-	msg_queue->dma_data.base = vmalloc(msg_queue->dma_data.size);
-	msg_queue->dma_data.read = msg_queue->dma_data.base;
-	msg_queue->dma_data.write = msg_queue->dma_data.base;
-
-	msg_queue->tmp_buf_d2k = vmalloc(MAX_DSP_DMA_WRITE_SIZE);
-	msg_queue->tmp_buf_k2h = vmalloc(MAX_DSP_DMA_WRITE_SIZE);
-
-
-	return 0;
+	msg_queue->dma_data.base = dma_buf;
+	msg_queue->dma_data.read = dma_buf;
+	msg_queue->dma_data.write = dma_buf;
+	msg_queue->tmp_buf_d2k = tmp_buf_d2k;
+	msg_queue->tmp_buf_k2h = tmp_buf_k2h;
+	/* Publish only complete resources; the lock and waithead never reset. */
+	smp_store_release(&msg_queue->ready, true);
+	spin_unlock_irqrestore(&msg_queue->queue_lock, flags);
+unlock:
+	mutex_unlock(&hal_dma_lock);
+	return ret;
 }
 
 
 static int hal_dma_deinit_msg_queue(struct hal_dma_queue_t *msg_queue)
 {
-	if (msg_queue == NULL) {
-		pr_info("NULL!! msg_queue: %p", msg_queue);
-		return -EFAULT;
-	}
+	struct audio_ringbuf_t old_dma;
+	uint8_t *tmp_buf_d2k, *tmp_buf_k2h;
+	unsigned long flags;
 
-	if (msg_queue->dma_data.base != NULL) {
-		vfree(msg_queue->dma_data.base);
-		msg_queue->dma_data.base = NULL;
-	}
+	if (!msg_queue)
+		return -EINVAL;
 
-	if (msg_queue->tmp_buf_d2k != NULL) {
-		vfree(msg_queue->tmp_buf_d2k);
-		msg_queue->tmp_buf_d2k = NULL;
-	}
-	if (msg_queue->tmp_buf_k2h != NULL) {
-		vfree(msg_queue->tmp_buf_k2h);
-		msg_queue->tmp_buf_k2h = NULL;
-	}
-
-
+	mutex_lock(&hal_dma_lock);
+	spin_lock_irqsave(&msg_queue->queue_lock, flags);
+	/* Taking the producer's lock drains any in-flight IRQ-side push. */
+	smp_store_release(&msg_queue->ready, false);
+	old_dma = msg_queue->dma_data;
+	tmp_buf_d2k = msg_queue->tmp_buf_d2k;
+	tmp_buf_k2h = msg_queue->tmp_buf_k2h;
+	memset(&msg_queue->dma_data, 0, sizeof(msg_queue->dma_data));
+	msg_queue->tmp_buf_d2k = NULL;
+	msg_queue->tmp_buf_k2h = NULL;
+	msg_queue->idx_r = 0;
+	msg_queue->idx_w = 0;
+	spin_unlock_irqrestore(&msg_queue->queue_lock, flags);
+	wake_up_interruptible_all(&msg_queue->queue_wq);
+	vfree(tmp_buf_k2h);
+	vfree(tmp_buf_d2k);
+	vfree(old_dma.base);
+	mutex_unlock(&hal_dma_lock);
 	return 0;
 }
 
 
-static int hal_dma_get_queue_msg(
-	struct hal_dma_queue_t *msg_queue,
-	struct ipi_msg_t **pp_ipi_msg,
-	uint32_t *p_idx_msg)
+static int hal_dma_wait_queue_msg(struct hal_dma_queue_t *msg_queue)
 {
-	bool is_empty = true;
+	int ret;
 
-	unsigned long flags = 0;
-	int retval = 0;
+	if (!smp_load_acquire(&msg_queue->ready))
+		return -ENODEV;
 
-	spin_lock_irqsave(&msg_queue->queue_lock, flags);
-	is_empty = hal_dma_check_queue_empty(msg_queue);
-	spin_unlock_irqrestore(&msg_queue->queue_lock, flags);
-
-	/* wait until message is pushed to queue */
-	if (is_empty == true) {
-		retval = wait_event_interruptible(
-				 msg_queue->queue_wq,
-				 !hal_dma_check_queue_empty(msg_queue));
-		if (retval == -ERESTARTSYS) {
-			pr_info("-ERESTARTSYS");
-			retval = -EINTR;
-		}
-	}
-
-	if (hal_dma_check_queue_empty(msg_queue) == false) {
-		spin_lock_irqsave(&msg_queue->queue_lock, flags);
-		retval = hal_dma_front(msg_queue, pp_ipi_msg, p_idx_msg);
-		spin_unlock_irqrestore(&msg_queue->queue_lock, flags);
-	}
-
-	return retval;
+	ret = wait_event_interruptible(msg_queue->queue_wq,
+		!smp_load_acquire(&msg_queue->ready) ||
+		READ_ONCE(msg_queue->idx_r) != READ_ONCE(msg_queue->idx_w));
+	if (ret)
+		return ret;
+	return smp_load_acquire(&msg_queue->ready) ? 0 : -ENODEV;
 }
-
 
 int audio_ipi_dma_msg_to_hal(struct ipi_msg_t *p_ipi_msg)
 {
@@ -1595,9 +1614,12 @@ int audio_ipi_dma_msg_to_hal(struct ipi_msg_t *p_ipi_msg)
 	    p_ipi_msg->dma_info.data_size == 0)
 		return -EFAULT;
 
-	/* push message to queue */
+	/* The IRQ-side producer must recheck readiness under its own lock. */
 	spin_lock_irqsave(&msg_queue->queue_lock, flags);
-	retval = hal_dma_push(msg_queue, p_ipi_msg, &idx_msg);
+	if (!msg_queue->ready)
+		retval = -ENODEV;
+	else
+		retval = hal_dma_push(msg_queue, p_ipi_msg, &idx_msg);
 	spin_unlock_irqrestore(&msg_queue->queue_lock, flags);
 	if (retval != 0)
 		return retval;
@@ -1610,58 +1632,68 @@ int audio_ipi_dma_msg_to_hal(struct ipi_msg_t *p_ipi_msg)
 }
 
 
-size_t audio_ipi_dma_msg_read(void __user *buf, size_t count)
+ssize_t audio_ipi_dma_msg_read(void __user *buf, size_t count)
 {
 	struct hal_dma_queue_t *msg_queue = &g_hal_dma_queue;
 	struct ipi_msg_t *p_ipi_msg = NULL;
 	uint32_t idx_msg = 0;
+	size_t copy_size;
+	unsigned long flags;
+	ssize_t result;
+	int ret;
 
-	size_t copy_size = 0;
-
-	unsigned long flags = 0;
-	int retval = 0;
-
-	if (buf == NULL || count == 0 || msg_queue == NULL) {
-		pr_info("arg!! %p %zu %p, return", buf, count, msg_queue);
+	if (!count)
 		return 0;
-	}
+	if (!buf)
+		return -EFAULT;
+	if (!smp_load_acquire(&msg_queue->ready))
+		return -ENODEV;
 
+	for (;;) {
+		/* Do not hold the lifetime mutex while sleeping for a message. */
+		ret = hal_dma_wait_queue_msg(msg_queue);
+		if (ret)
+			return ret;
+		ret = mutex_lock_interruptible(&hal_dma_lock);
+		if (ret)
+			return ret;
 
-	/* wait until element pushed */
-	retval = hal_dma_get_queue_msg(msg_queue, &p_ipi_msg, &idx_msg);
-	if (retval != 0) {
-		pr_info("hal_dma_get_queue_msg retval %d", retval);
-		return 0;
+		spin_lock_irqsave(&msg_queue->queue_lock, flags);
+		if (!msg_queue->ready)
+			ret = -ENODEV;
+		else if (hal_dma_check_queue_empty(msg_queue))
+			ret = -EAGAIN;
+		else
+			ret = hal_dma_front(msg_queue, &p_ipi_msg, &idx_msg);
+		spin_unlock_irqrestore(&msg_queue->queue_lock, flags);
+		if (ret != -EAGAIN)
+			break;
+		/* Another reader consumed it before this reader acquired the mutex. */
+		mutex_unlock(&hal_dma_lock);
 	}
-	p_ipi_msg = &msg_queue->msg[idx_msg];
+	if (ret) {
+		result = ret;
+		goto unlock;
+	}
 
 #ifdef DEBUG_IPI
 	DUMP_IPI_MSG("dma kernel -> hal", p_ipi_msg);
 #endif
 
-	/* copy data */
-	copy_size = sizeof(struct ipi_msg_t) +
-		    p_ipi_msg->dma_info.data_size;
-	if (count < copy_size) {
-		pr_notice("%zu < %zu + %u!! drop",
-			  count,
-			  sizeof(struct ipi_msg_t),
-			  p_ipi_msg->dma_info.data_size);
-		copy_size = 0;
-	} else {
-		retval = copy_to_user(
-				 buf,
-				 msg_queue->tmp_buf_k2h,
-				 copy_size);
-		if (retval != 0)
-			pr_info("hal_dma_get_queue_msg retval %d", retval);
-	}
+	copy_size = sizeof(struct ipi_msg_t) + p_ipi_msg->dma_info.data_size;
+	if (count < copy_size)
+		result = -EMSGSIZE;
+	else if (copy_to_user(buf, msg_queue->tmp_buf_k2h, copy_size))
+		result = -EFAULT;
+	else
+		result = copy_size;
 
-
-	/* pop message from queue */
+	/* Preserve record consumption on a short buffer or failed user copy. */
 	spin_lock_irqsave(&msg_queue->queue_lock, flags);
 	hal_dma_pop(msg_queue);
 	spin_unlock_irqrestore(&msg_queue->queue_lock, flags);
-
-	return copy_size;
+unlock:
+	mutex_unlock(&hal_dma_lock);
+	return result;
 }
+
