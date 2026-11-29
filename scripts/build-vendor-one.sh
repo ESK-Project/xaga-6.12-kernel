@@ -40,6 +40,10 @@ SYMS=$(mktemp "$OUT/xaga-vendor-exports.XXXXXX")
 trap 'rm -f "$SYMS"' EXIT
 python3 "$WS/scripts/vendor-symbols.py" "$DM" "$OUT" "$REL" "$MMP_UNUSED" > "$SYMS"
 
-flock /tmp/xaga-vendor-build.lock make -C "$K" O="$OUT" M="$DM/$REL" \
+CC_ARGS=()
+if [ "${CCACHE_ENABLED:-0}" = 1 ]; then
+  CC_ARGS+=("CC=ccache ${CLANG:-/usr}/bin/clang")
+fi
+flock /tmp/xaga-vendor-build.lock make -C "$K" O="$OUT" M="$DM/$REL" "${CC_ARGS[@]}" \
   KCFLAGS="$KCFLAGS" KBUILD_EXTRA_SYMBOLS="$SYMS" KBUILD_MODPOST_WARN=1 \
   -j"$JOBS" modules

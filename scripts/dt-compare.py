@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-2.0
 """Inspect and compare Xaga DTBs and audit overlays before applying them."""
-import argparse
 import hashlib
 import json
 from pathlib import Path
@@ -11,7 +10,11 @@ import struct
 import subprocess
 import sys
 import tempfile
+from types import SimpleNamespace
+from typing import Annotated
 import zlib
+
+import typer
 
 from mkdtimg import DT_TABLE_MAGIC, FDT_MAGIC, entry_payload, read_table
 
@@ -633,48 +636,60 @@ def merge(args):
     return int(args.strict and strict_failure)
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    sub = parser.add_subparsers(dest='command', required=True)
-    merge_parser = sub.add_parser('merge', help='audit and apply a raw overlay or Android DT table')
-    merge_parser.add_argument('base', type=Path)
-    merge_parser.add_argument('overlay', type=Path)
-    merge_parser.add_argument('--index', action='append', type=int,
-                              help='DT table index, repeated in observed LK order')
-    merge_parser.add_argument('--fdtoverlay', default='fdtoverlay')
-    merge_parser.add_argument('--ufdt', help='path to Android ufdt_apply_overlay')
-    merge_parser.add_argument('--merged', type=Path, help='save the libfdt result')
-    merge_parser.add_argument('--ufdt-merged', type=Path, help='save the libufdt result')
-    merge_parser.add_argument('--report', type=Path, help='save the engine comparison as JSON')
-    merge_parser.add_argument('--strict', action='store_true',
-                              help='fail for phandle overwrites, validation errors or engine differences')
+app = typer.Typer(help=__doc__)
 
-    validate_parser = sub.add_parser('validate', help='audit a merged tree')
-    validate_parser.add_argument('tree', type=Path)
 
-    compare_parser = sub.add_parser('compare', help='compare two merged FDTs')
-    compare_parser.add_argument('reference', type=Path)
-    compare_parser.add_argument('candidate', type=Path)
-    compare_parser.add_argument('--report', type=Path, help='save the detailed comparison as JSON')
-
-    args = parser.parse_args()
+def execute(args: SimpleNamespace) -> None:
     try:
         if args.command == 'merge':
-            return merge(args)
-        if args.command == 'compare':
+            result = merge(args)
+        elif args.command == 'compare':
             if args.report and any(args.report.resolve() == p.resolve()
                                    or (args.report.exists() and args.report.samefile(p))
                                    for p in (args.reference, args.candidate)):
                 raise ValueError('report aliases an input DT image')
-            return int(report_comparison(compare(read_tree(args.reference),
-                                                 read_tree(args.candidate)), args.report))
-        _, errors = normalize(read_tree(args.tree))
-        report_errors(errors, 'validation')
-        return int(bool(errors))
+            result = int(report_comparison(compare(read_tree(args.reference),
+                                                  read_tree(args.candidate)), args.report))
+        else:
+            _, errors = normalize(read_tree(args.tree))
+            report_errors(errors, 'validation')
+            result = int(bool(errors))
     except (OSError, ValueError, EOFError, struct.error, zlib.error, subprocess.CalledProcessError) as exc:
-        print(f'{parser.prog}: {exc}', file=sys.stderr)
-        return 1
+        print(f'dt-compare.py: {exc}', file=sys.stderr)
+        result = 1
+    raise typer.Exit(result)
+
+
+@app.command('merge')
+def merge_command(
+    base: Path,
+    overlay: Path,
+    index: Annotated[list[int] | None, typer.Option(help='DT table indices in LK order')] = None,
+    fdtoverlay: str = 'fdtoverlay',
+    ufdt: str | None = None,
+    merged: Path | None = None,
+    ufdt_merged: Path | None = None,
+    report: Path | None = None,
+    strict: bool = False,
+) -> None:
+    """Audit and apply a raw overlay or Android DT table."""
+    execute(SimpleNamespace(command='merge', base=base, overlay=overlay, index=index,
+                            fdtoverlay=fdtoverlay, ufdt=ufdt, merged=merged,
+                            ufdt_merged=ufdt_merged, report=report, strict=strict))
+
+
+@app.command('compare')
+def compare_command(reference: Path, candidate: Path, report: Path | None = None) -> None:
+    """Compare two merged FDTs."""
+    execute(SimpleNamespace(command='compare', reference=reference, candidate=candidate,
+                            report=report))
+
+
+@app.command('validate')
+def validate_command(tree: Path) -> None:
+    """Audit a merged tree."""
+    execute(SimpleNamespace(command='validate', tree=tree))
 
 
 if __name__ == '__main__':
-    sys.exit(main())
+    app()

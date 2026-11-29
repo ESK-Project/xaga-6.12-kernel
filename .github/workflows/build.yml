@@ -17,20 +17,40 @@ jobs:
     timeout-minutes: 180
     env:
       CLANG: /usr/lib/llvm-19
+      CCACHE_ENABLED: 1
+      CCACHE_DIR: ${{ github.workspace }}/.ccache
+      CCACHE_BASEDIR: ${{ github.workspace }}
+      CCACHE_COMPILERCHECK: content
+      CCACHE_SLOPPINESS: ''
+      CCACHE_HASHDIR: 'true'
+      CCACHE_COMPRESS: 'true'
 
     steps:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
 
+      - uses: astral-sh/setup-uv@v10.4.0
+
       - name: Install build tools
         run: |
           sudo apt-get update
           sudo apt-get install -y \
-            bc bison build-essential clang-19 cpio curl device-tree-compiler \
+            bc bison build-essential ccache clang-19 cpio curl device-tree-compiler \
             erofs-utils flex gcc-aarch64-linux-gnu kmod libdw-dev libelf-dev libssl-dev \
             lld-19 llvm-19 lz4 mkbootimg xz-utils zstd
           echo "$CLANG/bin" >> "$GITHUB_PATH"
+          uv sync --locked --no-dev
+
+      - name: Restore compiler cache
+        uses: actions/cache/restore@v6.1.0
+        with:
+          path: .ccache
+          key: ccache-v1-${{ runner.os }}-${{ runner.arch }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: ccache-v1-${{ runner.os }}-${{ runner.arch }}-
+
+      - name: Configure compiler cache
+        run: ccache --max-size 2G
 
       - name: Install avbtool
         if: inputs.legacy
@@ -76,6 +96,13 @@ jobs:
           if-no-files-found: error
           compression-level: 0
           retention-days: 7
+
+      - name: Save compiler cache
+        if: ${{ !cancelled() }}
+        uses: actions/cache/save@v6.1.0
+        with:
+          path: .ccache
+          key: ccache-v1-${{ runner.os }}-${{ runner.arch }}-${{ github.run_id }}-${{ github.run_attempt }}
 
       - name: Upload build log
         if: ${{ !cancelled() }}

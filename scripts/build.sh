@@ -32,7 +32,7 @@ JOBS=${JOBS:-$(nproc)}
 # bring-up：置 1 可让 modpost 只告警不致命（全局符号尚未闭合时仍能产出全部 .ko）
 MODPOST_WARN=${MODPOST_WARN:-0}
 
-# 厂商树各子模块的 include 目录（由 scripts/fix-includes.py 扫描生成，OSS 删空了各模块 Makefile 的 ccflags）
+# 厂商树各子模块的 include 目录（由 tools/research/fix-includes.py 扫描生成，OSS 删空了各模块 Makefile 的 ccflags）
 # 厂商头文件扁平目录（避免上百个 -I 触发 ARG_MAX 参数列表过长）
 VENDOR_INC=""
 if [ -f "$WS/scripts/vendor-includes.txt" ]; then
@@ -74,6 +74,11 @@ DM_MAKE=(make -C "$DM" O="$OUT" OUT_DIR="$OUT"
          MTK_PLATFORM="$MTK_PLATFORM"
          KCFLAGS="-I$DM/include -I$DM/include/uapi -I$DM -I$DM/drivers/misc/mediatek/include -I$DM/drivers/gpu/drm/mediatek/mediatek_v2 -I$DM/drivers/tee/teei/520/common/include -I$DM/drivers/interconnect/mediatek -I$DM/drivers/misc/mediatek/aee/aed -I$DM/drivers/misc/mediatek/hwccf/include -I$DM/drivers/misc/mediatek/typec/tcpc -I$DM/drivers/misc/mediatek/mtk-interconnect -I$DM/drivers/misc/mediatek/mm_monitor -I$DM/drivers/misc/mediatek/smi -I$DM/drivers/clk/mediatek -I$DM/drivers/memory -I$DM/drivers/soc/mediatek -I$DM/drivers/tee/teei/520/tz_driver/include -I$DM/drivers/tee/teei/520/teei_fp $VENDOR_INC"
          -j"$JOBS")
+
+if [ "${CCACHE_ENABLED:-0}" = 1 ]; then
+  KM+=("CC=ccache $CLANG/bin/clang")
+  DM_MAKE+=("CC=ccache $CLANG/bin/clang")
+fi
 
 need_clang() {
   [ -x "$CLANG/bin/clang" ] || { echo "缺少工具链: $CLANG/bin/clang"; exit 1; }

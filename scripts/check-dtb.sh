@@ -16,4 +16,4 @@ if [ "${1:-}" = legacy ]; then
     shift 2
 fi
 
-exec python3 "$WS/scripts/dt-compare.py" merge "$BASE" "$OV" --fdtoverlay "$FDTOVERLAY" "$@"
+exec uv run --project "$WS" python "$WS/scripts/dt-compare.py" merge "$BASE" "$OV" --fdtoverlay "$FDTOVERLAY" "$@"

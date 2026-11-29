@@ -21,6 +21,9 @@ export KCONFIG_EXT_PREFIX="$DM/"
 export DEVICE_MODULES_REL_DIR=../vendor/device_modules
 export DEVICE_MODULES_PATH='$(srctree)/../vendor/device_modules'
 KM=(make -C "$WS/kernel" O="$OUT" -j"$JOBS")
+if [ "${CCACHE_ENABLED:-0}" = 1 ]; then
+  KM+=("CC=ccache $CLANG/bin/clang")
+fi
 
 for rel in drivers/gpu/mediatek/gpufreq/v2 drivers/gpu/mediatek/ged drivers/misc/mediatek/mdpm drivers/misc/mediatek/qos; do
   CLANG="$CLANG" JOBS="$JOBS" bash scripts/build-vendor-one.sh "$rel"

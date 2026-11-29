@@ -39,3 +39,9 @@ logs/
 *.bak
 *_bak
 .cache/
+
+# Python tooling
+.venv/
+__pycache__/
+.pytest_cache/
+.ccache/
