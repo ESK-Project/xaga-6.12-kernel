@@ -50,6 +50,9 @@ endif
 # XAGA-PORT: ccci_fsm_scp 在 BUILD.bazel 里是独立的 define_mgk_ddk_ko target，
 # 源码 ccci_fsm_scp_c.c 一直在本目录，只是 Makefile 从来没有它的 obj 规则。
 ifneq ($(CONFIG_MTK_TINYSYS_SCP_SUPPORT),)
-obj-$(CONFIG_MTK_ECCCI_DRIVER) += ccci_fsm_scp.o
+# XAGA-PORT: keep this a module unconditionally. With obj-$(CONFIG_...) a
+# CONFIG_MTK_ECCCI_DRIVER=y build would link it into vmlinux, so the vendor
+# tree would no longer stay entirely modular.
+obj-m += ccci_fsm_scp.o
 ccci_fsm_scp-y := ccci_fsm_scp_c.o
 endif
