@@ -8,10 +8,12 @@ Linux **5.10** 迁移到 Linux **6.12** 的工作仓库：目标是产出 Androi
 UFS 供应者绕过，并恢复实际 tinysys SCMI/mailbox。补丁 `10`–`14`、验证结果与真机复测
 检查项见 [`docs/13-hardware-boot-fixes.md`](docs/13-hardware-boot-fixes.md)。尚未验证修复后真机启动。
 
-> **项目状态：构建可用，开机未验证。**
-> 内核 `Image`（39.5 MB）与 164 个内核模块可稳定产出，设备树可产出并通过符号校验；
-> 但**尚未在真机上验证启动**，显示 / 触摸 / 充电等关键驱动仍在移植中
-> （见[当前状态与已知限制](#当前状态与已知限制)）。请勿把本仓库当作可直接刷机的成品内核。
+> **项目状态：官方 Google GKI 的模拟器 Recovery 验收已通过；实机和完整 Android 尚未验收。**
+> 2026-11-30：使用未修改的 Google GKI build 13974591，独立重编译的 157 模块闭包已在
+> xaga-qemu 冷启动进入 Skyward DRM Recovery，音量导航、触摸进入 WLAN 和熄屏唤醒均通过。
+> 复现入口、模拟器补丁、输入指纹和验收证据见 [GKI Recovery 记录](GKI_RECOVERY.md)。
+> 本次 vendor API 改动由 [补丁 54](scripts/patches/54-exact-gki-vendor-api.sh) 固定；
+> 完整 Android、原厂旧 fbdev Recovery UI、CTS/VTS 与 OEM 生产信任不在此次结论内。
 
 ---
 

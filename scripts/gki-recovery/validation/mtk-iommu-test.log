@@ -1,0 +1,349 @@
+TAP version 14
+# random seed: R02S1a732fbf7618c3a0dcc47c85b979793d
+1..4
+# Start of aarch64 tests
+# Start of mt6895 tests
+# Start of iommu tests
+# starting QEMU: exec ./qemu-system-aarch64 -qtest unix:/tmp/qtest-1503914.sock -qtest-log /dev/null -chardev socket,path=/tmp/qtest-1503914.qmp,id=char0 -object monitor-qmp,id=qmp0,chardev=char0 -display none -audio none -run-with exit-with-parent=on -machine mt6895 -m 6G -smp 1 -nodefaults  -accel qtest
+qemu-system-aarch64: info: mt6895: no -machine preloader=<image> given; the BootROM will start without a payload
+qemu-system-aarch64: info: mt6895: boot part name @ 0x11d80c = 'lk_a'
+qemu-system-aarch64: info: mt6895: boot part name @ 0x11d880 = 'boot_a'
+qemu-system-aarch64: info: mt6895: boot part name @ 0x11d8ac = 'dtbo_a'
+MT6895-DBG gic bootstrap: ctlr readback=0x7
+MT6895-PRI169 secure=1 ctlr=0x7 val=0xa0
+MT6895-DBG gicd irq169 off=0x114 val=0xffffffff secure=1
+MT6895-DBG gic bootstrap: ctlr=0x7 isen169w=0xffffffff grp169w=0xffffffff gicr_en=0 waker=0 typer=0x1000011 rctlr=0
+mt6895: MTK-DISP-VBLANK: mutex frame IRQ model on (SPI 300/344, 16666666 ns period)
+MTK-XHCI: realize intrs=1 slots=64 numports=8
+mtk-syscon: efuse state 'xaga' (15 documented words)
+MTK-DISPMUTEX: state machine 0 at 0x14001000
+MTK-DISPMUTEX: state machine 1 at 0x14401000
+MTK-IOMMU: dev2 bank0 translation enabled (default; MTK_IOMMU=0 disables)
+MTK-IOMMU: dev3 bank0 translation enabled (default; MTK_IOMMU=0 disables)
+MTK-IOMMU: dev0 bank0 translation enabled (default; MTK_IOMMU=0 disables)
+MTK-IOMMU: dev1 bank0 translation enabled (default; MTK_IOMMU=0 disables)
+ADSPWIN reg base=0x1e020000 stage=0xffff000004429000
+ADSPWIN reg base=0x1e050000 stage=0xffff000004420000
+ADSPWIN reg base=0x1e090000 stage=0xffff00000443a000
+ADSPWIN reg base=0x1e0c0000 stage=0xffff000004431000
+BQ28Z610: model at 0x55: 3850 mV, 55%, 500 mA, 2750/5000 mAh
+INITMARK INITMARK scpsys-new
+INITMARK INITMARK spmi-new
+INITMARK INITMARK eint-new
+INITMARK INITMARK create-spi-enter
+INITMARK spi-i0-new
+INITMARK spi-i0-realize
+INITMARK spi-i0-irq
+INITMARK spi-i0-map
+INITMARK spi-i0-done
+INITMARK spi-i1-new
+INITMARK spi-i1-realize
+INITMARK spi-i1-irq
+INITMARK spi-i1-map
+INITMARK spi-i1-done
+INITMARK spi-i2-new
+INITMARK spi-i2-realize
+INITMARK spi-i2-irq
+INITMARK spi-i2-map
+INITMARK spi-i2-done
+INITMARK INITMARK create-spi-nvt
+INITMARK nvt-realize-pre
+NVT36672C: model at spi2/CS0, trim id 0x0B/0x72/0x66/0x03
+INITMARK nvt-realize-post
+INITMARK nvt-gpio-pre
+INITMARK nvt-gpio-post
+INITMARK spi-i3-new
+INITMARK spi-i3-realize
+INITMARK spi-i3-irq
+INITMARK spi-i3-map
+INITMARK spi-i3-done
+INITMARK spi-i4-new
+INITMARK spi-i4-realize
+INITMARK spi-i4-irq
+INITMARK spi-i4-map
+INITMARK spi-i4-done
+INITMARK spi-i5-new
+INITMARK spi-i5-realize
+INITMARK spi-i5-irq
+INITMARK spi-i5-map
+INITMARK spi-i5-done
+INITMARK spi-i6-new
+INITMARK spi-i6-realize
+INITMARK spi-i6-irq
+INITMARK spi-i6-map
+INITMARK spi-i6-done
+INITMARK spi-i7-new
+INITMARK spi-i7-realize
+INITMARK spi-i7-irq
+INITMARK spi-i7-map
+INITMARK spi-i7-done
+INITMARK INITMARK sd-section
+MT6895-DBG machine_reset type=0 warm=0 pc_before=0
+mtk-syscon: efuse state 'xaga' (15 documented words)
+qemu-system-aarch64: info: mt6895: no -machine preloader=<image> given; the BootROM will start without a payload
+mt6895: payload reloaded for this reset
+MT6895-DBG gic bootstrap: ctlr readback=0x37
+MT6895-PRI169 secure=1 ctlr=0x37 val=0xa0
+MT6895-DBG gicd irq169 off=0x114 val=0xffffffff secure=1
+MT6895-DBG gic bootstrap: ctlr=0x37 isen169w=0xffffffff grp169w=0xffffffff gicr_en=0 waker=0x6 typer=0x1000011 rctlr=0x2
+MT6895-DBG machine_reset after devices_reset pc=0 aarch64=1 pstate=0xd
+ok 1 /aarch64/mt6895/iommu/low-addresses
+# slow test /aarch64/mt6895/iommu/low-addresses executed in 0.73 secs
+# starting QEMU: exec ./qemu-system-aarch64 -qtest unix:/tmp/qtest-1503914.sock -qtest-log /dev/null -chardev socket,path=/tmp/qtest-1503914.qmp,id=char0 -object monitor-qmp,id=qmp0,chardev=char0 -display none -audio none -run-with exit-with-parent=on -machine mt6895 -m 6G -smp 1 -nodefaults  -accel qtest
+qemu-system-aarch64: info: mt6895: no -machine preloader=<image> given; the BootROM will start without a payload
+qemu-system-aarch64: info: mt6895: boot part name @ 0x11d80c = 'lk_a'
+qemu-system-aarch64: info: mt6895: boot part name @ 0x11d880 = 'boot_a'
+qemu-system-aarch64: info: mt6895: boot part name @ 0x11d8ac = 'dtbo_a'
+MT6895-DBG gic bootstrap: ctlr readback=0x7
+MT6895-PRI169 secure=1 ctlr=0x7 val=0xa0
+MT6895-DBG gicd irq169 off=0x114 val=0xffffffff secure=1
+MT6895-DBG gic bootstrap: ctlr=0x7 isen169w=0xffffffff grp169w=0xffffffff gicr_en=0 waker=0 typer=0x1000011 rctlr=0
+mt6895: MTK-DISP-VBLANK: mutex frame IRQ model on (SPI 300/344, 16666666 ns period)
+MTK-XHCI: realize intrs=1 slots=64 numports=8
+mtk-syscon: efuse state 'xaga' (15 documented words)
+MTK-DISPMUTEX: state machine 0 at 0x14001000
+MTK-DISPMUTEX: state machine 1 at 0x14401000
+MTK-IOMMU: dev2 bank0 translation enabled (default; MTK_IOMMU=0 disables)
+MTK-IOMMU: dev3 bank0 translation enabled (default; MTK_IOMMU=0 disables)
+MTK-IOMMU: dev0 bank0 translation enabled (default; MTK_IOMMU=0 disables)
+MTK-IOMMU: dev1 bank0 translation enabled (default; MTK_IOMMU=0 disables)
+ADSPWIN reg base=0x1e020000 stage=0xffff000004429000
+ADSPWIN reg base=0x1e050000 stage=0xffff000004420000
+ADSPWIN reg base=0x1e090000 stage=0xffff00000443a000
+ADSPWIN reg base=0x1e0c0000 stage=0xffff000004431000
+BQ28Z610: model at 0x55: 3850 mV, 55%, 500 mA, 2750/5000 mAh
+INITMARK INITMARK scpsys-new
+INITMARK INITMARK spmi-new
+INITMARK INITMARK eint-new
+INITMARK INITMARK create-spi-enter
+INITMARK spi-i0-new
+INITMARK spi-i0-realize
+INITMARK spi-i0-irq
+INITMARK spi-i0-map
+INITMARK spi-i0-done
+INITMARK spi-i1-new
+INITMARK spi-i1-realize
+INITMARK spi-i1-irq
+INITMARK spi-i1-map
+INITMARK spi-i1-done
+INITMARK spi-i2-new
+INITMARK spi-i2-realize
+INITMARK spi-i2-irq
+INITMARK spi-i2-map
+INITMARK spi-i2-done
+INITMARK INITMARK create-spi-nvt
+INITMARK nvt-realize-pre
+NVT36672C: model at spi2/CS0, trim id 0x0B/0x72/0x66/0x03
+INITMARK nvt-realize-post
+INITMARK nvt-gpio-pre
+INITMARK nvt-gpio-post
+INITMARK spi-i3-new
+INITMARK spi-i3-realize
+INITMARK spi-i3-irq
+INITMARK spi-i3-map
+INITMARK spi-i3-done
+INITMARK spi-i4-new
+INITMARK spi-i4-realize
+INITMARK spi-i4-irq
+INITMARK spi-i4-map
+INITMARK spi-i4-done
+INITMARK spi-i5-new
+INITMARK spi-i5-realize
+INITMARK spi-i5-irq
+INITMARK spi-i5-map
+INITMARK spi-i5-done
+INITMARK spi-i6-new
+INITMARK spi-i6-realize
+INITMARK spi-i6-irq
+INITMARK spi-i6-map
+INITMARK spi-i6-done
+INITMARK spi-i7-new
+INITMARK spi-i7-realize
+INITMARK spi-i7-irq
+INITMARK spi-i7-map
+INITMARK spi-i7-done
+INITMARK INITMARK sd-section
+MT6895-DBG machine_reset type=0 warm=0 pc_before=0
+mtk-syscon: efuse state 'xaga' (15 documented words)
+qemu-system-aarch64: info: mt6895: no -machine preloader=<image> given; the BootROM will start without a payload
+mt6895: payload reloaded for this reset
+MT6895-DBG gic bootstrap: ctlr readback=0x37
+MT6895-PRI169 secure=1 ctlr=0x37 val=0xa0
+MT6895-DBG gicd irq169 off=0x114 val=0xffffffff secure=1
+MT6895-DBG gic bootstrap: ctlr=0x37 isen169w=0xffffffff grp169w=0xffffffff gicr_en=0 waker=0x6 typer=0x1000011 rctlr=0x2
+MT6895-DBG machine_reset after devices_reset pc=0 aarch64=1 pstate=0xd
+ok 2 /aarch64/mt6895/iommu/high-root
+# slow test /aarch64/mt6895/iommu/high-root executed in 0.73 secs
+# starting QEMU: exec ./qemu-system-aarch64 -qtest unix:/tmp/qtest-1503914.sock -qtest-log /dev/null -chardev socket,path=/tmp/qtest-1503914.qmp,id=char0 -object monitor-qmp,id=qmp0,chardev=char0 -display none -audio none -run-with exit-with-parent=on -machine mt6895 -m 6G -smp 1 -nodefaults  -accel qtest
+qemu-system-aarch64: info: mt6895: no -machine preloader=<image> given; the BootROM will start without a payload
+qemu-system-aarch64: info: mt6895: boot part name @ 0x11d80c = 'lk_a'
+qemu-system-aarch64: info: mt6895: boot part name @ 0x11d880 = 'boot_a'
+qemu-system-aarch64: info: mt6895: boot part name @ 0x11d8ac = 'dtbo_a'
+MT6895-DBG gic bootstrap: ctlr readback=0x7
+MT6895-PRI169 secure=1 ctlr=0x7 val=0xa0
+MT6895-DBG gicd irq169 off=0x114 val=0xffffffff secure=1
+MT6895-DBG gic bootstrap: ctlr=0x7 isen169w=0xffffffff grp169w=0xffffffff gicr_en=0 waker=0 typer=0x1000011 rctlr=0
+mt6895: MTK-DISP-VBLANK: mutex frame IRQ model on (SPI 300/344, 16666666 ns period)
+MTK-XHCI: realize intrs=1 slots=64 numports=8
+mtk-syscon: efuse state 'xaga' (15 documented words)
+MTK-DISPMUTEX: state machine 0 at 0x14001000
+MTK-DISPMUTEX: state machine 1 at 0x14401000
+MTK-IOMMU: dev2 bank0 translation enabled (default; MTK_IOMMU=0 disables)
+MTK-IOMMU: dev3 bank0 translation enabled (default; MTK_IOMMU=0 disables)
+MTK-IOMMU: dev0 bank0 translation enabled (default; MTK_IOMMU=0 disables)
+MTK-IOMMU: dev1 bank0 translation enabled (default; MTK_IOMMU=0 disables)
+ADSPWIN reg base=0x1e020000 stage=0xffff000004429000
+ADSPWIN reg base=0x1e050000 stage=0xffff000004420000
+ADSPWIN reg base=0x1e090000 stage=0xffff00000443a000
+ADSPWIN reg base=0x1e0c0000 stage=0xffff000004431000
+BQ28Z610: model at 0x55: 3850 mV, 55%, 500 mA, 2750/5000 mAh
+INITMARK INITMARK scpsys-new
+INITMARK INITMARK spmi-new
+INITMARK INITMARK eint-new
+INITMARK INITMARK create-spi-enter
+INITMARK spi-i0-new
+INITMARK spi-i0-realize
+INITMARK spi-i0-irq
+INITMARK spi-i0-map
+INITMARK spi-i0-done
+INITMARK spi-i1-new
+INITMARK spi-i1-realize
+INITMARK spi-i1-irq
+INITMARK spi-i1-map
+INITMARK spi-i1-done
+INITMARK spi-i2-new
+INITMARK spi-i2-realize
+INITMARK spi-i2-irq
+INITMARK spi-i2-map
+INITMARK spi-i2-done
+INITMARK INITMARK create-spi-nvt
+INITMARK nvt-realize-pre
+NVT36672C: model at spi2/CS0, trim id 0x0B/0x72/0x66/0x03
+INITMARK nvt-realize-post
+INITMARK nvt-gpio-pre
+INITMARK nvt-gpio-post
+INITMARK spi-i3-new
+INITMARK spi-i3-realize
+INITMARK spi-i3-irq
+INITMARK spi-i3-map
+INITMARK spi-i3-done
+INITMARK spi-i4-new
+INITMARK spi-i4-realize
+INITMARK spi-i4-irq
+INITMARK spi-i4-map
+INITMARK spi-i4-done
+INITMARK spi-i5-new
+INITMARK spi-i5-realize
+INITMARK spi-i5-irq
+INITMARK spi-i5-map
+INITMARK spi-i5-done
+INITMARK spi-i6-new
+INITMARK spi-i6-realize
+INITMARK spi-i6-irq
+INITMARK spi-i6-map
+INITMARK spi-i6-done
+INITMARK spi-i7-new
+INITMARK spi-i7-realize
+INITMARK spi-i7-irq
+INITMARK spi-i7-map
+INITMARK spi-i7-done
+INITMARK INITMARK sd-section
+MT6895-DBG machine_reset type=0 warm=0 pc_before=0
+mtk-syscon: efuse state 'xaga' (15 documented words)
+qemu-system-aarch64: info: mt6895: no -machine preloader=<image> given; the BootROM will start without a payload
+mt6895: payload reloaded for this reset
+MT6895-DBG gic bootstrap: ctlr readback=0x37
+MT6895-PRI169 secure=1 ctlr=0x37 val=0xa0
+MT6895-DBG gicd irq169 off=0x114 val=0xffffffff secure=1
+MT6895-DBG gic bootstrap: ctlr=0x37 isen169w=0xffffffff grp169w=0xffffffff gicr_en=0 waker=0x6 typer=0x1000011 rctlr=0x2
+MT6895-DBG machine_reset after devices_reset pc=0 aarch64=1 pstate=0xd
+ok 3 /aarch64/mt6895/iommu/high-leaf
+# slow test /aarch64/mt6895/iommu/high-leaf executed in 0.66 secs
+# starting QEMU: exec ./qemu-system-aarch64 -qtest unix:/tmp/qtest-1503914.sock -qtest-log /dev/null -chardev socket,path=/tmp/qtest-1503914.qmp,id=char0 -object monitor-qmp,id=qmp0,chardev=char0 -display none -audio none -run-with exit-with-parent=on -machine mt6895 -m 6G -smp 1 -nodefaults  -accel qtest
+qemu-system-aarch64: info: mt6895: no -machine preloader=<image> given; the BootROM will start without a payload
+qemu-system-aarch64: info: mt6895: boot part name @ 0x11d80c = 'lk_a'
+qemu-system-aarch64: info: mt6895: boot part name @ 0x11d880 = 'boot_a'
+qemu-system-aarch64: info: mt6895: boot part name @ 0x11d8ac = 'dtbo_a'
+MT6895-DBG gic bootstrap: ctlr readback=0x7
+MT6895-PRI169 secure=1 ctlr=0x7 val=0xa0
+MT6895-DBG gicd irq169 off=0x114 val=0xffffffff secure=1
+MT6895-DBG gic bootstrap: ctlr=0x7 isen169w=0xffffffff grp169w=0xffffffff gicr_en=0 waker=0 typer=0x1000011 rctlr=0
+mt6895: MTK-DISP-VBLANK: mutex frame IRQ model on (SPI 300/344, 16666666 ns period)
+MTK-XHCI: realize intrs=1 slots=64 numports=8
+mtk-syscon: efuse state 'xaga' (15 documented words)
+MTK-DISPMUTEX: state machine 0 at 0x14001000
+MTK-DISPMUTEX: state machine 1 at 0x14401000
+MTK-IOMMU: dev2 bank0 translation enabled (default; MTK_IOMMU=0 disables)
+MTK-IOMMU: dev3 bank0 translation enabled (default; MTK_IOMMU=0 disables)
+MTK-IOMMU: dev0 bank0 translation enabled (default; MTK_IOMMU=0 disables)
+MTK-IOMMU: dev1 bank0 translation enabled (default; MTK_IOMMU=0 disables)
+ADSPWIN reg base=0x1e020000 stage=0xffff000004429000
+ADSPWIN reg base=0x1e050000 stage=0xffff000004420000
+ADSPWIN reg base=0x1e090000 stage=0xffff00000443a000
+ADSPWIN reg base=0x1e0c0000 stage=0xffff000004431000
+BQ28Z610: model at 0x55: 3850 mV, 55%, 500 mA, 2750/5000 mAh
+INITMARK INITMARK scpsys-new
+INITMARK INITMARK spmi-new
+INITMARK INITMARK eint-new
+INITMARK INITMARK create-spi-enter
+INITMARK spi-i0-new
+INITMARK spi-i0-realize
+INITMARK spi-i0-irq
+INITMARK spi-i0-map
+INITMARK spi-i0-done
+INITMARK spi-i1-new
+INITMARK spi-i1-realize
+INITMARK spi-i1-irq
+INITMARK spi-i1-map
+INITMARK spi-i1-done
+INITMARK spi-i2-new
+INITMARK spi-i2-realize
+INITMARK spi-i2-irq
+INITMARK spi-i2-map
+INITMARK spi-i2-done
+INITMARK INITMARK create-spi-nvt
+INITMARK nvt-realize-pre
+NVT36672C: model at spi2/CS0, trim id 0x0B/0x72/0x66/0x03
+INITMARK nvt-realize-post
+INITMARK nvt-gpio-pre
+INITMARK nvt-gpio-post
+INITMARK spi-i3-new
+INITMARK spi-i3-realize
+INITMARK spi-i3-irq
+INITMARK spi-i3-map
+INITMARK spi-i3-done
+INITMARK spi-i4-new
+INITMARK spi-i4-realize
+INITMARK spi-i4-irq
+INITMARK spi-i4-map
+INITMARK spi-i4-done
+INITMARK spi-i5-new
+INITMARK spi-i5-realize
+INITMARK spi-i5-irq
+INITMARK spi-i5-map
+INITMARK spi-i5-done
+INITMARK spi-i6-new
+INITMARK spi-i6-realize
+INITMARK spi-i6-irq
+INITMARK spi-i6-map
+INITMARK spi-i6-done
+INITMARK spi-i7-new
+INITMARK spi-i7-realize
+INITMARK spi-i7-irq
+INITMARK spi-i7-map
+INITMARK spi-i7-done
+INITMARK INITMARK sd-section
+MT6895-DBG machine_reset type=0 warm=0 pc_before=0
+mtk-syscon: efuse state 'xaga' (15 documented words)
+qemu-system-aarch64: info: mt6895: no -machine preloader=<image> given; the BootROM will start without a payload
+mt6895: payload reloaded for this reset
+MT6895-DBG gic bootstrap: ctlr readback=0x37
+MT6895-PRI169 secure=1 ctlr=0x37 val=0xa0
+MT6895-DBG gicd irq169 off=0x114 val=0xffffffff secure=1
+MT6895-DBG gic bootstrap: ctlr=0x37 isen169w=0xffffffff grp169w=0xffffffff gicr_en=0 waker=0x6 typer=0x1000011 rctlr=0x2
+MT6895-DBG machine_reset after devices_reset pc=0 aarch64=1 pstate=0xd
+ok 4 /aarch64/mt6895/iommu/high-root-and-leaf
+# slow test /aarch64/mt6895/iommu/high-root-and-leaf executed in 0.67 secs
+# End of iommu tests
+# End of mt6895 tests
+# End of aarch64 tests

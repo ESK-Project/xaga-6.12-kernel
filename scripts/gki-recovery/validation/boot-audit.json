@@ -1,0 +1,43 @@
+{
+  "cmdline": "",
+  "compression": "gzip -9 -n",
+  "header_os_cmdline_reserved_preserved": true,
+  "header_size": 1584,
+  "header_version": 4,
+  "image": {
+    "bytes": 17330176,
+    "capacity": 67108864,
+    "path": "/home/zhaoqing412/pt/xaga6-12/diagnostics/xaga-gki-clean-preparation-v4/recovery-gki-images/boot.img",
+    "sha256": "c04f99f58184e41a6e27646494ea447f5cc1c9753661b4d26d1b0ae545e9e5b9"
+  },
+  "independent_unpack_verified": true,
+  "kernel_image": "/home/zhaoqing412/pt/xaga6-12/gki-prebuilts-6.12/kernel-6.12",
+  "kernel_image_bytes": 39959040,
+  "kernel_image_sha256": "77bf0848e2a8d6bf76fadafd8386c608f63f87681adb2c63af41906fa73d7304",
+  "new_kernel_payload_sha256": "9237bcccf2ed5b21602cbc55ecb07d3851d4bc126f29d8ae50545af857c64dc7",
+  "old_kernel_image_bytes": 46851620,
+  "old_kernel_image_sha256": "8fdfcb8ba401b82baef2f3a59c46c1bb5d840b0573fc938e1d2c5b28f9dff376",
+  "old_kernel_payload_sha256": "12c4914e5c086e8f3641ec54c09f3ebba8ae38cfee1cbf528e97c9e84fdf1d0e",
+  "os_version_raw": 402653580,
+  "ramdisk_and_padding_preserved": true,
+  "ramdisk_bytes": 1380091,
+  "ramdisk_sha256": "4b06e88d3ee0c0b2142e767d4077d154dd95c304e36c296ee501787ae9e093b8",
+  "signing_performed": false,
+  "stale_avb_footer_discarded": true,
+  "stale_gki_signature_discarded": true,
+  "status": "verified",
+  "template": "/home/zhaoqing412/pt/port/xaga_images_OS2.0.12.0.ULOCNXM_14.0/images/boot.img",
+  "template_avb_footer": {
+    "footer_sha256": "dd981ed30dc784763bfde1ac1c884da6b81c698b569f3beeb794e6939926586c",
+    "original_image_size": 21020672,
+    "vbmeta_offset": 21020672,
+    "vbmeta_sha256": "be62f529d1ec7abd419e4b40b5ef503da98e2b44bf36831b02496ad02ef8e8f0",
+    "vbmeta_size": 1600,
+    "version_major": 1,
+    "version_minor": 0
+  },
+  "template_sha256": "77c6ac236965f72e7ee4a3f265331edb7adee987e35d4cc7811fe6f8f3aa8dbf",
+  "template_signature_sha256": "692c87adcc6ad5fcf0592878a6fe56f13e0da9dfade792f1e8aa1f03e34623c5",
+  "template_signature_size": 4096,
+  "template_zero_tail_bytes": 0
+}

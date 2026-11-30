@@ -186,8 +186,24 @@ class VendorBoot:
         self.table_start = self.dtb_start + align(self.dtb_size, self.page)
         self.bc_start = self.table_start + align(self.table_size, self.page)
         end = self.bc_start + align(self.bc_size, self.page)
-        require(end <= len(b) and not any(b[end:]), 'Unknown nonzero vendor_boot tail/footer')
-        self.tail = b[end:]
+        require(end <= len(b), 'Truncated vendor_boot sections')
+        self.footer = None
+        if b[-64:-60] == b'AVBf':
+            magic, major, minor, original, offset, size = struct.unpack_from('>4sIIQQQ', b, len(b) - 64)
+            require(major == 1 and end <= original <= offset and size > 0 and
+                    offset + size <= len(b) - 64 and b[offset:offset + 4] == b'AVB0',
+                    'Malformed vendor_boot AVB footer')
+            require(not any(b[end:offset]) and not any(b[offset + size:-64]),
+                    'Unrecognized nonzero vendor_boot AVB padding')
+            self.footer = {'version_major': major, 'version_minor': minor,
+                           'original_image_size': original, 'vbmeta_offset': offset,
+                           'vbmeta_size': size, 'vbmeta_sha256': sha(b[offset:offset + size]),
+                           'footer_sha256': sha(b[-64:])}
+            # A changed ramdisk needs a new AVB signature; do not retain a stale one.
+            self.tail = b''
+        else:
+            require(not any(b[end:]), 'Unknown nonzero vendor_boot tail/footer')
+            self.tail = b[end:]
         self.table = bytearray(b[self.table_start:self.table_start + align(self.table_size, self.page)])
         self.fragments = []
         offset = 0
@@ -251,7 +267,10 @@ class VendorBoot:
         require(old_header == new_header, 'vendor_boot header metadata changed')
         require(self.data[self.dtb_start:self.table_start] ==
                 other.data[other.dtb_start:other.table_start], 'vendor_boot DTB changed')
-        require(self.data[self.bc_start:] == other.data[other.bc_start:], 'Bootconfig/tail changed')
+        require(self.data[self.bc_start:self.bc_start + align(self.bc_size, self.page)] ==
+                other.data[other.bc_start:other.bc_start + align(other.bc_size, other.page)] and
+                self.tail == other.tail, 'Bootconfig/tail changed')
+        require(other.footer is None, 'Stale vendor_boot AVB footer retained')
         old_table, new_table = bytearray(self.table), bytearray(other.table)
         for i in range(self.table_num):
             old_table[i * self.entry_size:i * self.entry_size + 8] = bytes(8)

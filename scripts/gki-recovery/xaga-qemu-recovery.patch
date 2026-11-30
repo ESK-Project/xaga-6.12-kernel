@@ -1,0 +1,965 @@
+diff --git a/hw/arm/mt6895.c b/hw/arm/mt6895.c
+index bca2f0e8ecafa4bf117ccc9c5f94695e5ed57adc..c91178c86473f826e7af44e9b72ca53d74d499e1 100644
+--- a/hw/arm/mt6895.c
++++ b/hw/arm/mt6895.c
+@@ -5327,7 +5327,7 @@ static void mt6895_ptwatch_write(void *opaque, hwaddr off, uint64_t val,
+             fprintf(stderr, "MTK-PTWATCH wr off=%#" HWADDR_PRIx " val=%#" PRIx64
+                     " pc=%#" PRIx64 " lr=%#" PRIx64 " sp=%#" PRIx64
+                     " x0=%#" PRIx64 " x1=%#" PRIx64 " x2=%#" PRIx64 "\n",
+-                    MT6895_PTWATCH_BASE + off, val,
++                    (hwaddr)(MT6895_PTWATCH_BASE + off), val,
+                     cpu ? (uint64_t)cpu->env.pc : 0,
+                     cpu ? (uint64_t)(cpu->env.aarch64 ? cpu->env.pc : cpu->env.regs[14]) : 0, sp,
+                     cpu ? (uint64_t)cpu->env.regs[0] : 0,
+@@ -5375,7 +5375,7 @@ static uint64_t mt6895_btread_read(void *opaque, hwaddr off, unsigned size)
+     if (n < 30) {
+         n++;
+         fprintf(stderr, "MTK-BTREAD rd off=%#" HWADDR_PRIx " size=%u pc=%#"
+-                PRIx64 "\n", MT6895_BTREAD_BASE + off, size,
++                PRIx64 "\n", (hwaddr)(MT6895_BTREAD_BASE + off), size,
+                 cpu ? (uint64_t)cpu->env.pc : 0);
+     }
+     if (!p) {
+@@ -5439,7 +5439,7 @@ static void mt6895_gwatch_write(void *opaque, hwaddr off, uint64_t val,
+         n++;
+         fprintf(stderr, "MTK-GWATCH wr off=%#" HWADDR_PRIx " val=%#" PRIx64
+                 " pc=%#" PRIx64 " lr=%#" PRIx64 "\n",
+-                MT6895_GWATCH_BASE + off, val,
++                (hwaddr)(MT6895_GWATCH_BASE + off), val,
+                 cpu ? (uint64_t)cpu->env.pc : 0,
+                 cpu ? (uint64_t)(cpu->env.aarch64 ? cpu->env.xregs[30] : cpu->env.regs[14]) : 0);
+     }
+@@ -5541,7 +5541,7 @@ static void mt6895_gtawatch_write(void *opaque, hwaddr off, uint64_t val,
+         n++;
+         fprintf(stderr, "MTK-GTAWATCH wr off=%#" HWADDR_PRIx " val=%#" PRIx64
+                 " pc=%#" PRIx64 " lr=%#" PRIx64 "\n",
+-                MT6895_GTAWATCH_BASE + off, val,
++                (hwaddr)(MT6895_GTAWATCH_BASE + off), val,
+                 cpu ? (uint64_t)cpu->env.pc : 0,
+                 cpu ? (uint64_t)(cpu->env.aarch64 ? cpu->env.xregs[30] : cpu->env.regs[14]) : 0);
+     }
+@@ -7395,7 +7395,7 @@ static void mt6895_clear_crypto_mb(void *opaque)
+             }
+             first = ldq_le_p(head + 8);
+             fprintf(stderr, "MTK-PARTLIST head=%#" PRIx64 " first=%#" PRIx64
+-                    "\n", 0x62fca250ULL, first);
++                    "\n", UINT64_C(0x62fca250), first);
+             for (ni = 0; ni < 24 && first; ni++) {
+                 uint64_t flat = (first >= MT6895_DRAM_ALIAS_BASE) ?
+                                 first - MT6895_DRAM_ALIAS_BASE : first;
+@@ -7618,7 +7618,7 @@ static void mt6895_clear_crypto_mb(void *opaque)
+ 
+             fprintf(stderr, "MTK-ATF-FLAGS 0x4825abd8=%#x 0x48245f08=%#x fp=%#" PRIx64 " g8cc=%#x\n",
+                     fl ? ldl_le_p(fl) : 0xdead, fl2 ? ldl_le_p(fl2) : 0xdead,
+-                    fp ? ldq_le_p(fp) : 0xdeadbeefULL,
++                    fp ? ldq_le_p(fp) : UINT64_C(0xdeadbeef),
+                     g2 ? ldl_le_p(g2) : 0xdead);
+         }
+         fprintf(stderr, "MTK-ATF-OWN owner[66]=%#x handler0=%016" PRIx64
+diff --git a/hw/arm/trace-events b/hw/arm/trace-events
+index 2723851265439be31edfdd1456015451bf41f7db..797516761c57ae3a981340130a9ace5af9278daf 100644
+--- a/hw/arm/trace-events
++++ b/hw/arm/trace-events
+@@ -98,12 +98,12 @@ z2_aer915_event(int8_t event, int8_t len) "i2c event =0x%x len=%d bytes"
+ bcm2838_gic_set_irq(int irq, int level) "gic irq:%d lvl:%d"
+ 
+ # mt6895.c -- SRAM log header window
+-mt6895_logstore_read(uint64_t off, uint64_t size, uint64_t val) "mt6895-logstore read off=0x%llx size=%llu -> 0x%llx"
+-mt6895_logstore_write(uint64_t off, uint64_t size, uint64_t val) "mt6895-logstore write off=0x%llx size=%llu = 0x%llx"
++mt6895_logstore_read(uint64_t off, uint64_t size, uint64_t val) "mt6895-logstore read off=0x%" PRIx64 " size=%" PRIu64 " -> 0x%" PRIx64
++mt6895_logstore_write(uint64_t off, uint64_t size, uint64_t val) "mt6895-logstore write off=0x%" PRIx64 " size=%" PRIu64 " = 0x%" PRIx64
+ 
+ # mt6895.c -- preloader self-copy window
+-mt6895_dram_copy(uint64_t addr, uint64_t size, uint64_t val) "mt6895-dramcopy addr=0x%llx size=%llu val=0x%llx"
+-mt6895_slotprobe(uint64_t n, uint64_t addr, uint64_t size) "mt6895-slotprobe #%llu addr=0x%llx size=%llu"
+-mt6895_tblprobe(uint64_t n, uint64_t addr, uint64_t size) "mt6895-tblprobe #%llu addr=0x%llx size=%llu"
+-mt6895_geomprobe(uint64_t n, uint64_t addr, uint64_t size) "mt6895-geomprobe #%llu addr=0x%llx size=%llu"
+-mt6895_objw(uint64_t n, uint64_t addr, uint64_t size, uint64_t val) "mt6895-objw #%llu addr=0x%llx size=%llu val=0x%llx"
++mt6895_dram_copy(uint64_t addr, uint64_t size, uint64_t val) "mt6895-dramcopy addr=0x%" PRIx64 " size=%" PRIu64 " val=0x%" PRIx64
++mt6895_slotprobe(uint64_t n, uint64_t addr, uint64_t size) "mt6895-slotprobe #%" PRIu64 " addr=0x%" PRIx64 " size=%" PRIu64
++mt6895_tblprobe(uint64_t n, uint64_t addr, uint64_t size) "mt6895-tblprobe #%" PRIu64 " addr=0x%" PRIx64 " size=%" PRIu64
++mt6895_geomprobe(uint64_t n, uint64_t addr, uint64_t size) "mt6895-geomprobe #%" PRIu64 " addr=0x%" PRIx64 " size=%" PRIu64
++mt6895_objw(uint64_t n, uint64_t addr, uint64_t size, uint64_t val) "mt6895-objw #%" PRIu64 " addr=0x%" PRIx64 " size=%" PRIu64 " val=0x%" PRIx64
+diff --git a/hw/misc/mtk_gce.c b/hw/misc/mtk_gce.c
+index 174fb6ef9c699296fc12d967da3e94d8cad0107d..10237666d43602401b17ff08107c289aeb6d9ecb 100644
+--- a/hw/misc/mtk_gce.c
++++ b/hw/misc/mtk_gce.c
+@@ -292,7 +292,7 @@ static void mtk_gce_error_irq(MtkGceState *s, unsigned idx)
+  * instruction words of packets that write one of them so the model can be
+  * compared word for word with the driver's cmdq_log output.
+  */
+-static bool mtk_gce_pa_is_disp(uint32_t pa)
++static bool mtk_gce_pa_is_disp(hwaddr pa)
+ {
+     return (pa >= 0x14000000u && pa < 0x14100000u) ||
+            (pa >= 0x14400000u && pa < 0x14500000u);
+@@ -393,19 +393,47 @@ static void mtk_gce_dump_ops(MtkGceState *s)
+             s->n_pollfail, s->n_events, s->n_jumps, s->n_eoc);
+ }
+ 
+-static uint32_t mtk_gce_read32(MtkGceState *s, uint32_t pa)
++/*
++ * Register operands address the peripheral aperture directly.  Coherent RAM
++ * operands carry the same mminfra bias as command buffers (the vendor helper
++ * returns dma_alloc_coherent() DMA + gce_mminfra).  Remove that bus bias, then
++ * walk the real MDP M4U tables, preserving the full 34-bit IOVA.
++ */
++static bool mtk_gce_data_pa(MtkGceState *s, hwaddr bus, hwaddr *pa)
++{
++    if (bus < 0x40000000ULL) {
++        *pa = bus;
++        return true;
++    }
++    if (bus < s->xlate_off) {
++        return false;
++    }
++    return mtk_iommu_translate_or_identity(MTK_IOMMU_DEV_MDP,
++                                           bus - s->xlate_off, pa);
++}
++
++static bool mtk_gce_read32(MtkGceState *s, hwaddr bus, uint32_t *value)
+ {
+-    uint32_t v = 0xffffffffu;
++    hwaddr pa;
++    uint32_t raw;
+ 
+-    address_space_read(&address_space_memory, pa, MEMTXATTRS_UNSPECIFIED,
+-                       &v, sizeof(v));
+-    return v;
++    if (!mtk_gce_data_pa(s, bus, &pa) ||
++        address_space_read(&address_space_memory, pa, MEMTXATTRS_UNSPECIFIED,
++                           &raw, sizeof(raw)) != MEMTX_OK) {
++        return false;
++    }
++    *value = le32_to_cpu(raw);
++    return true;
+ }
+ 
+-static void mtk_gce_write32(MtkGceState *s, uint32_t pa, uint32_t v)
++static bool mtk_gce_write32(MtkGceState *s, hwaddr bus, uint32_t value)
+ {
+-    address_space_write(&address_space_memory, pa, MEMTXATTRS_UNSPECIFIED,
+-                        &v, sizeof(v));
++    hwaddr pa;
++    uint32_t raw = cpu_to_le32(value);
++
++    return mtk_gce_data_pa(s, bus, &pa) &&
++           address_space_write(&address_space_memory, pa, MEMTXATTRS_UNSPECIFIED,
++                               &raw, sizeof(raw)) == MEMTX_OK;
+ }
+ 
+ static uint32_t mtk_gce_subsys_addr(MtkGceState *s, unsigned sub, unsigned off,
+@@ -427,11 +455,10 @@ static uint32_t mtk_gce_subsys_addr(MtkGceState *s, unsigned sub, unsigned off,
+  * offset(low 16 bits) - the vendor helper's cmdq_pkt_assign(
+  * CMDQ_ADDR_HIGH(pa)) + cmdq_pkt_write_s(..., CMDQ_ADDR_LOW(pa), ...) pair.
+  *
+- * Some packets instead store the whole 32-bit address in the GPR.  Accept
+- * both: if the "high" part already carries more than 16 bits of address use
+- * it as the complete base instead of shifting it in.
++ * CMDQ_GET_ADDR_HIGH contains bits 47:16, not just bits 31:16.  A high
++ * half exceeding 16 bits is a wide bus address, never a whole-address guess.
+  */
+-static uint32_t mtk_gce_gpr_addr(MtkGceThread *t, unsigned sop, unsigned off)
++static hwaddr mtk_gce_gpr_addr(MtkGceThread *t, unsigned sop, unsigned off)
+ {
+     uint32_t hi = t->spr[sop & (MTK_GCE_SPR_NUM - 1)];
+     /*
+@@ -443,10 +470,7 @@ static uint32_t mtk_gce_gpr_addr(MtkGceThread *t, unsigned sop, unsigned off)
+      */
+     uint32_t a = off & 0xfffcu;
+ 
+-    if (hi & 0xffff0000u) {
+-        return hi + a;
+-    }
+-    return (hi << 16) | a;
++    return ((hwaddr)hi << 16) | a;
+ }
+ 
+ static void mtk_gce_log_inst(MtkGceState *s, unsigned idx, uint32_t pc,
+@@ -915,12 +939,20 @@ static void mtk_gce_exec(MtkGceState *s, unsigned idx)
+             uint32_t v = val;
+ 
+             if ((off & 1) && t->mask_valid) {
+-                uint32_t cur = mtk_gce_read32(s, pa);
++                uint32_t cur;
++
++                if (!mtk_gce_read32(s, pa, &cur)) {
++                    fault = "data read translation or bus fault";
++                    goto out;
++                }
+ 
+                 v = (cur & t->mask) | (val & ~t->mask);
+             }
+             if (s->exec_write && pa) {
+-                mtk_gce_write32(s, pa, v);
++                if (!mtk_gce_write32(s, pa, v)) {
++                    fault = "data write translation or bus fault";
++                    goto out;
++                }
+                 if (mtk_gce_pa_is_disp(pa)) {
+                     mtk_gce_disp_epoch++;
+                     if (s->raw_log) {
+@@ -943,7 +975,10 @@ static void mtk_gce_exec(MtkGceState *s, unsigned idx)
+             unsigned src = (raw >> 16) & 0xffff;
+             bool src_t = (raw >> 54) & 1;
+             uint32_t v = src_t ? t->spr[src & (MTK_GCE_SPR_NUM - 1)] : val;
+-            uint32_t pa = mtk_gce_gpr_addr(t, sop, off);
++            hwaddr pa = ((raw >> 55) & 1) ?
++                        t->spr[off & (MTK_GCE_SPR_NUM - 1)] :
++                        (off & 2) ? mtk_gce_gpr_addr(t, sop, off) :
++                        mtk_gce_subsys_addr(s, sop, off, NULL);
+             /*
+              * Masked-write semantics, exactly as the hardware decodes the two
+              * opcodes: only CMDQ_CODE_WRITE_S_MASK (the instruction whose
+@@ -958,12 +993,20 @@ static void mtk_gce_exec(MtkGceState *s, unsigned idx)
+             bool use_mask = op == CMDQ_CODE_WRITE_S_MASK;
+ 
+             if (use_mask && t->mask_valid) {
+-                uint32_t cur = mtk_gce_read32(s, pa);
++                uint32_t cur;
++
++                if (!mtk_gce_read32(s, pa, &cur)) {
++                    fault = "data read translation or bus fault";
++                    goto out;
++                }
+ 
+                 v = (cur & t->mask) | (v & ~t->mask);
+             }
+             if (s->exec_write && pa) {
+-                mtk_gce_write32(s, pa, v);
++                if (!mtk_gce_write32(s, pa, v)) {
++                    fault = "data write translation or bus fault";
++                    goto out;
++                }
+                 if (mtk_gce_pa_is_disp(pa)) {
+                     mtk_gce_disp_epoch++;
+                     if (s->raw_log) {
+@@ -973,7 +1016,7 @@ static void mtk_gce_exec(MtkGceState *s, unsigned idx)
+                 }
+                 if (mtk_gce_pa_is_disp(pa) && s->log) {
+                     fprintf(stderr,
+-                            "MTK-GCE-DISP thr%u pc=%08x WS 0x%08x = 0x%08x "
++                            "MTK-GCE-DISP thr%u pc=%08x WS 0x%" HWADDR_PRIx " = 0x%08x "
+                             "(spr[%u]=%08x arg_b=%04x masked=%d mask=%08x)\n",
+                             idx, pc, pa, v, sop,
+                             t->spr[sop & (MTK_GCE_SPR_NUM - 1)],
+@@ -987,18 +1030,32 @@ static void mtk_gce_exec(MtkGceState *s, unsigned idx)
+         case CMDQ_CODE_READ_S: {
+             unsigned sop = (raw >> 48) & 0x1f;
+             unsigned dst = (raw >> 32) & 0xffff;
+-            uint32_t pa = mtk_gce_gpr_addr(t, sop, (raw & 0xffff) & 0xfffcu);
+-
+-            t->spr[dst & (MTK_GCE_SPR_NUM - 1)] = mtk_gce_read32(s, pa);
++            unsigned address = (raw >> 16) & 0xffff;
++            hwaddr pa = ((raw >> 54) & 1) ?
++                        t->spr[address & (MTK_GCE_SPR_NUM - 1)] :
++                        (address & 2) ? mtk_gce_gpr_addr(t, sop, address) :
++                        mtk_gce_subsys_addr(s, sop, address, NULL);
++
++            /* READ_S arg_b (bits 31:16) is the source, arg_a is the GPR. */
++            if (!mtk_gce_read32(s, pa,
++                                &t->spr[dst & (MTK_GCE_SPR_NUM - 1)])) {
++                fault = "data read translation or bus fault";
++                goto out;
++            }
+             pc += step;
+             break;
+         }
+         case CMDQ_CODE_POLL: {
+             bool known;
+             uint32_t pa = mtk_gce_subsys_addr(s, (raw >> 48) & 0xff, off, &known);
+-            uint32_t cur = mtk_gce_read32(s, pa);
++            uint32_t cur;
+             uint32_t mask = (off & 1) && t->mask_valid ? ~t->mask : ~0u;
+ 
++            if (!mtk_gce_read32(s, pa, &cur)) {
++                fault = "data read translation or bus fault";
++                goto out;
++            }
++
+             if ((cur & mask) != (val & mask)) {
+                 s->n_pollfail++;
+                 if (s->log && s->n_pollfail <= 32) {
+diff --git a/hw/misc/mtk_iommu.c b/hw/misc/mtk_iommu.c
+index 2af99738fdee9512e4e3437df5b27802d36aa1bb..1a9efd4268230853419fa096c0456b1b765f8c9c 100644
+--- a/hw/misc/mtk_iommu.c
++++ b/hw/misc/mtk_iommu.c
+@@ -213,14 +213,23 @@ static void mtk_iommu_fault(MtkIommuState *s, uint64_t iova, uint32_t l1e,
+  * addresses stay below 4 GiB while the active IOVA space starts at 0x1000).
+  * The entries seen on the way are returned for fault reporting.
+  */
++/* MediaTek TTBR packs PA[34:32] into register bits [2:0]. */
++static hwaddr mtk_iommu_pt_base(MtkIommuState *s)
++{
++    uint32_t ttbr = s->regs[REG_MMU_PT_BASE_ADDR >> 2];
++
++    return (ttbr & MMU_PT_ADDR_MASK) | ((hwaddr)(ttbr & 0x7) << 32);
++}
++
+ static bool mtk_iommu_walk(MtkIommuState *s, uint64_t iova, hwaddr *pa,
+                            uint32_t *l1e_out, uint32_t *l2e_out)
+ {
+-    uint32_t pt, l1e = 0, l2e = 0, idx;
++    hwaddr pt;
++    uint32_t l1e = 0, l2e = 0, idx;
+ 
+     *l1e_out = 0;
+     *l2e_out = 0;
+-    pt = s->regs[REG_MMU_PT_BASE_ADDR >> 2] & MMU_PT_ADDR_MASK;
++    pt = mtk_iommu_pt_base(s);
+     if (!pt) {
+         return false;
+     }
+@@ -346,7 +355,8 @@ void mtk_iommu_dump_walk(uint16_t dev_id, uint64_t iova)
+ {
+     MtkIommuState *s;
+     hwaddr pa = 0;
+-    uint32_t l1e = 0, l2e = 0, pt, l1_idx, l2_idx = 0;
++    hwaddr pt;
++    uint32_t l1e = 0, l2e = 0, l1_idx, l2_idx = 0;
+     bool ok;
+ 
+     if (dev_id >= MTK_IOMMU_DEV_NUM) {
+@@ -357,12 +367,12 @@ void mtk_iommu_dump_walk(uint16_t dev_id, uint64_t iova)
+         fprintf(stderr, "MTK-IOMMU-DBG dev%u: no bank-0 instance\n", dev_id);
+         return;
+     }
+-    pt = s->regs[REG_MMU_PT_BASE_ADDR >> 2] & MMU_PT_ADDR_MASK;
++    pt = mtk_iommu_pt_base(s);
+     l1_idx = (iova >> ARM_V7S_LVL1_IDX_SHIFT) & ARM_V7S_LVL1_IDX_MASK;
+     l2_idx = (iova >> ARM_V7S_LVL2_IDX_SHIFT) & ARM_V7S_LVL2_IDX_MASK;
+     ok = pt && mtk_iommu_walk(s, iova, &pa, &l1e, &l2e);
+     fprintf(stderr,
+-            "MTK-IOMMU-DBG dev%u iova=%#" PRIx64 " pt=%#x l1[%u]=%#x "
++            "MTK-IOMMU-DBG dev%u iova=%#" PRIx64 " pt=%#" HWADDR_PRIx " l1[%u]=%#x "
+             "l2[%u]=%#x walk_ok=%d pa=%#" HWADDR_PRIx " backed=%d\n",
+             dev_id, iova, pt, l1_idx, l1e, l2_idx, l2e, ok, pa,
+             ok ? memory_region_present(get_system_memory(), pa) : 0);
+diff --git a/hw/misc/trace-events b/hw/misc/trace-events
+index 85e29c3b25fe15085172546a658b398a5557e76e..b233b9cfa62188f9ddadb947cae996b2dc3484ba 100644
+--- a/hw/misc/trace-events
++++ b/hw/misc/trace-events
+@@ -444,11 +444,11 @@ iommu_testdev_dma_result(uint32_t result) "DMA completed result=0x%x"
+ iommu_testdev_dma_armed(bool armed) "armed=%d"
+ 
+ # mtk_syscon.c
+-mtk_syscon_read(const char *name, uint64_t off, uint64_t val) "mtk-syscon read  %s off=0x%llx -> 0x%llx"
+-mtk_tinysys_mbox_read(uint64_t off, uint64_t val) "mtk-tinysys-mbox read  off=0x%llx -> 0x%llx"
+-mtk_tinysys_mbox_write(uint64_t off, uint64_t val) "mtk-tinysys-mbox write off=0x%llx = 0x%llx"
+-mtk_ufshci_read(uint64_t off, uint64_t val) "mtk-ufshci read  off=0x%llx -> 0x%llx"
+-mtk_ufshci_write(uint64_t off, uint64_t val) "mtk-ufshci write off=0x%llx = 0x%llx"
+-mtk_scpsys_read(uint64_t off, uint64_t val) "mtk-scpsys read  off=0x%llx -> 0x%llx"
+-mtk_scpsys_write(uint64_t off, uint64_t val) "mtk-scpsys write off=0x%llx = 0x%llx"
+-mtk_syscon_write(const char *name, uint64_t off, uint64_t val) "mtk-syscon write %s off=0x%llx = 0x%llx"
++mtk_syscon_read(const char *name, uint64_t off, uint64_t val) "mtk-syscon read  %s off=0x%" PRIx64 " -> 0x%" PRIx64
++mtk_tinysys_mbox_read(uint64_t off, uint64_t val) "mtk-tinysys-mbox read  off=0x%" PRIx64 " -> 0x%" PRIx64
++mtk_tinysys_mbox_write(uint64_t off, uint64_t val) "mtk-tinysys-mbox write off=0x%" PRIx64 " = 0x%" PRIx64
++mtk_ufshci_read(uint64_t off, uint64_t val) "mtk-ufshci read  off=0x%" PRIx64 " -> 0x%" PRIx64
++mtk_ufshci_write(uint64_t off, uint64_t val) "mtk-ufshci write off=0x%" PRIx64 " = 0x%" PRIx64
++mtk_scpsys_read(uint64_t off, uint64_t val) "mtk-scpsys read  off=0x%" PRIx64 " -> 0x%" PRIx64
++mtk_scpsys_write(uint64_t off, uint64_t val) "mtk-scpsys write off=0x%" PRIx64 " = 0x%" PRIx64
++mtk_syscon_write(const char *name, uint64_t off, uint64_t val) "mtk-syscon write %s off=0x%" PRIx64 " = 0x%" PRIx64
+diff --git a/hw/ssi/mtk_spi.c b/hw/ssi/mtk_spi.c
+index e8e351e278bee2e29029f9640f28e5173c9d6dc0..9c826a5deee0ccc90429cbfd21ff24dd5d30859a 100644
+--- a/hw/ssi/mtk_spi.c
++++ b/hw/ssi/mtk_spi.c
+@@ -3,7 +3,7 @@
+  *
+  * Register map and handshake are taken from the vendor driver in the tree
+  * (firmware/ref/xaga-kernel/drivers/spi/spi-mt65xx.c):
+- *   CFG0 0x00, CFG1 0x04 (bits[25:16] packet length-1), TX_SRC 0x08,
++ *   CFG0 0x00, CFG1 0x04 (IPM bits[31:16] packet length-1), TX_SRC 0x08,
+  *   RX_DST 0x0c, TX_DATA 0x10, RX_DATA 0x14, CMD 0x18 (ACT bit0,
+  *   RESUME bit1, FINISH_IE bit16, PAUSE_IE bit17), STATUS0 0x1c (bit1 =
+  *   pause status), STATUS1 0x20 (polled completion flag for the no-IRQ
+@@ -14,7 +14,8 @@
+  *    FINISH_IE/PAUSE_IE and then ACT (or RESUME) via mtk_spi_enable_transfer;
+  *  - the model clocks exactly (packet_length) bytes over the SSI bus, then
+  *    completes after the real bus time, clears ACT/RESUME, latches STATUS0
+- *    (no pause) and STATUS1 (=1, packet complete) and raises the IRQ;
++ *    (PAUSE bit1 when PAUSE_EN is set, otherwise FINISH bit0), STATUS1 (=1),
++ *    when enabled, raises the IRQ;
+  *  - the IRQ handler reads STATUS0 (read-clear), drains ceil(len/4) RX words
+  *    from RX_DATA and finalises, or (multi-packet) programs the next packet
+  *    and issues ACT again;
+@@ -43,7 +44,22 @@
+ 
+ static void mtk_spi_update_irq(MtkSpiState *s)
+ {
+-    qemu_set_irq(s->irq, s->int_status != 0);
++    /* A polled transfer still latches completion, but must not interrupt. */
++    uint32_t cmd = s->regs[MTK_SPI_REG_CMD / 4];
++
++    qemu_set_irq(s->irq,
++        ((s->int_status & MTK_SPI_STATUS0_FINISH) &&
++         (cmd & MTK_SPI_CMD_FINISH_IE)) ||
++        ((s->int_status & MTK_SPI_STATUS0_PAUSE) &&
++         (cmd & MTK_SPI_CMD_PAUSE_IE)));
++}
++
++static void mtk_spi_set_cs(MtkSpiState *s, bool selected)
++{
++    if (s->cs_active != selected) {
++        s->cs_active = selected;
++        qemu_set_irq(s->cs, selected);
++    }
+ }
+ 
+ static void mtk_spi_xfer_done(void *opaque)
+@@ -52,14 +68,19 @@ static void mtk_spi_xfer_done(void *opaque)
+ 
+     s->busy = false;
+     s->regs[MTK_SPI_REG_CMD / 4] &= ~(MTK_SPI_CMD_ACT | MTK_SPI_CMD_RESUME);
+-    s->regs[MTK_SPI_REG_STATUS0 / 4] = 0;      /* no pause: state = IDLE */
++    s->int_status = (s->regs[MTK_SPI_REG_CMD / 4] & MTK_SPI_CMD_PAUSE_EN) ?
++                    MTK_SPI_STATUS0_PAUSE : MTK_SPI_STATUS0_FINISH;
++    s->regs[MTK_SPI_REG_STATUS0 / 4] = s->int_status;
+     s->regs[MTK_SPI_REG_STATUS1 / 4] = 1;      /* packet complete */
+-    s->int_status = 1;
++    if (!(s->regs[MTK_SPI_REG_CMD / 4] &
++          (MTK_SPI_CMD_CS_PIN_SEL | MTK_SPI_CMD_PAUSE_EN))) {
++        mtk_spi_set_cs(s, false);
++    }
+     mtk_spi_update_irq(s);
+     SPI_TRACE(s, "done bytes=%u rx_words=%u\n", s->packet_len, s->rx_count);
+ }
+ 
+-/* Latch the programmed packet length from CFG1[25:16] (length - 1). */
++/* Latch the IPM packet length from CFG1[31:16] (length - 1). */
+ static uint32_t mtk_spi_packet_len(MtkSpiState *s)
+ {
+     uint32_t len = ((s->regs[MTK_SPI_REG_CFG1 / 4] >> 16) & 0xffff) + 1;
+@@ -95,7 +116,9 @@ static void mtk_spi_start_xfer(MtkSpiState *s, bool resume)
+             address_space_read(&address_space_memory, tx_addr,
+                                MEMTXATTRS_UNSPECIFIED, txbuf, nbytes);
+         }
+-        qemu_set_irq(s->cs, 1);
++        if (!(cmd & MTK_SPI_CMD_CS_PIN_SEL)) {
++            mtk_spi_set_cs(s, true);
++        }
+         for (i = 0; i < nbytes; i++) {
+             uint32_t tx;
+ 
+@@ -110,7 +133,6 @@ static void mtk_spi_start_xfer(MtkSpiState *s, bool resume)
+                 (s->rx_fifo[i / 4] & ~(0xffu << ((i % 4) * 8))) |
+                 ((uint32_t)rxbuf[i] << ((i % 4) * 8));
+         }
+-        qemu_set_irq(s->cs, 0);
+         if (rx_dma) {
+             address_space_write(&address_space_memory, rx_addr,
+                                 MEMTXATTRS_UNSPECIFIED, rxbuf, nbytes);
+@@ -147,6 +169,7 @@ static uint64_t mtk_spi_read(void *opaque, hwaddr off, unsigned size)
+     case MTK_SPI_REG_STATUS0:
+         /* Read-clear: the driver's IRQ handler starts by reading this. */
+         val = s->regs[MTK_SPI_REG_STATUS0 / 4];
++        s->regs[MTK_SPI_REG_STATUS0 / 4] = 0;
+         s->int_status = 0;
+         mtk_spi_update_irq(s);
+         break;
+@@ -185,6 +208,29 @@ static void mtk_spi_write(void *opaque, hwaddr off, uint64_t value,
+     case MTK_SPI_REG_CMD:
+         old = s->regs[MTK_SPI_REG_CMD / 4];
+         s->regs[MTK_SPI_REG_CMD / 4] = (uint32_t)value;
++        if (value & MTK_SPI_CMD_RST) {
++            timer_del(s->xfer_timer);
++            s->busy = false;
++            s->int_status = 0;
++            s->tx_count = s->rx_count = s->rx_pos = 0;
++            s->regs[MTK_SPI_REG_CMD / 4] &=
++                ~(MTK_SPI_CMD_ACT | MTK_SPI_CMD_RESUME);
++            s->regs[MTK_SPI_REG_STATUS0 / 4] = 0;
++            s->regs[MTK_SPI_REG_STATUS1 / 4] = 0;
++            mtk_spi_set_cs(s, false);
++            mtk_spi_update_irq(s);
++            break;
++        }
++        if (value & MTK_SPI_CMD_CS_PIN_SEL) {
++            /* Software CS spans all FIFO packets of a single message. */
++            mtk_spi_set_cs(s, value & MTK_SPI_CMD_CS_POL);
++        } else if (!s->busy &&
++                   ((old & MTK_SPI_CMD_CS_PIN_SEL) ||
++                    ((old & MTK_SPI_CMD_PAUSE_EN) &&
++                     !(value & MTK_SPI_CMD_PAUSE_EN)))) {
++            mtk_spi_set_cs(s, false);
++        }
++        mtk_spi_update_irq(s);
+         /* ACT is edge-latched while the controller is idle (driver rule). */
+         if (((uint32_t)value & MTK_SPI_CMD_ACT) && !s->busy &&
+             !(old & MTK_SPI_CMD_ACT)) {
+@@ -229,7 +275,7 @@ static void mtk_spi_reset_hold(Object *obj, ResetType type)
+     s->int_status = 0;
+     memset(s->regs, 0, sizeof(s->regs));
+     qemu_set_irq(s->irq, 0);
+-    qemu_set_irq(s->cs, 0);
++    mtk_spi_set_cs(s, false);
+ }
+ 
+ static void mtk_spi_init(Object *obj)
+diff --git a/include/hw/ssi/mtk_spi.h b/include/hw/ssi/mtk_spi.h
+index 53f8427ee4e5539cd344b64caf7514a1da3b88d2..2a1d7b0806b16b568553ba8980a1ecd76e974a86 100644
+--- a/include/hw/ssi/mtk_spi.h
++++ b/include/hw/ssi/mtk_spi.h
+@@ -1,11 +1,11 @@
+ /*
+  * MediaTek MT6983 SPI controller (spi-mt65xx), as used on the MT6895 xaga.
+  *
+- * Register protocol decoded from the vendor driver module spi-mt65xx.ko:
+- *   TX FIFO port 0x10, RX FIFO port 0x14, command register 0x18
+- *   (bit0 = FIFO start, bit1 = DMA start, bits 10/11 = done status 0xc00,
+- *   bits 16/17 = length mode 0x30000), interrupt status 0x1c (bit0 FIFO
+- *   done, bit1 DMA done), CFG0..3 at 0x00/0x04/0x08/0x0c, pad select 0x2c.
++ * Register protocol from the vendor spi-mt65xx driver:
++ *   CFG0/1 at 0x00/0x04, TX_SRC/RX_DST at 0x08/0x0c, FIFO at 0x10/0x14,
++ *   CMD at 0x18 (ACT/RESUME/RST, software CS selection/polarity, DMA enables,
++ *   and FINISH_IE/PAUSE_IE), STATUS0 at 0x1c (FINISH/PAUSE, read-clear),
++ *   STATUS1 at 0x20, PAD_SEL at 0x24, CFG2 at 0x28, CFG3 at 0x40.
+  *
+  * Transfers are byte-serial through a standard QEMU SSI bus: the controller
+  * clocks out the TX FIFO words and clocks in the peripheral's responses, then
+@@ -49,8 +49,14 @@ OBJECT_DECLARE_SIMPLE_TYPE(MtkSpiState, MTK_SPI)
+ /* Command register bits (vendor driver spi-mt65xx.c). */
+ #define MTK_SPI_CMD_ACT       0x00000001u
+ #define MTK_SPI_CMD_RESUME    0x00000002u
++#define MTK_SPI_CMD_RST       0x00000004u
++#define MTK_SPI_CMD_PAUSE_EN  0x00000010u
++#define MTK_SPI_CMD_CS_POL    0x00000080u
++#define MTK_SPI_CMD_CS_PIN_SEL 0x00040000u
++#define MTK_SPI_CMD_PAUSE_IE  0x00020000u
+ #define MTK_SPI_CMD_FINISH_IE 0x00010000u
+-/* STATUS0 (0x1c) pause-interrupt status. */
++/* STATUS0 (0x1c) read-clear completion status. */
++#define MTK_SPI_STATUS0_FINISH 0x00000001u
+ #define MTK_SPI_STATUS0_PAUSE 0x00000002u
+ 
+ struct MtkSpiState {
+@@ -71,6 +77,7 @@ struct MtkSpiState {
+     unsigned rx_pos;
+ 
+     bool busy;
++    bool cs_active;
+     bool trace;
+     uint32_t packet_len;
+     unsigned tx_count_at_start;
+diff --git a/target/arm/helper.c b/target/arm/helper.c
+index 10e41824cab302c1ff28a06ea92f6f481cd66293..1e00a37140c3f761ab71b422ac5ff215d0b4b3be 100644
+--- a/target/arm/helper.c
++++ b/target/arm/helper.c
+@@ -9870,7 +9870,7 @@ static void arm_cpu_do_interrupt_aarch64(CPUState *cs)
+                             mtk_init_sighandler_va = handler_va;
+                             fprintf(stderr, "MTK-INIT-SIGACT locked sighandler_va=%#" PRIx64
+                                     " (pie_base=%#" PRIx64 ")\n",
+-                                    handler_va, handler_va - 0x100ba0ULL);
++                                    handler_va, handler_va - UINT64_C(0x100ba0));
+                         }
+                     }
+                 }
+@@ -10318,13 +10318,13 @@ void arm_cpu_do_interrupt(CPUState *cs)
+                     (unsigned long long)last_pc,
+                     env->exception.vaddress,
+                     env->exception.syndrome,
+-                    (unsigned long long)env->cp15.sctlr_el[1],
+-                    (unsigned long long)env->cp15.ttbr0_el[1],
+-                    (unsigned long long)env->cp15.hcr_el2,
+-                    (unsigned long long)env->cp15.vttbr_el2,
+-                    (unsigned long long)env->cp15.vtcr_el2,
+-                    (unsigned long long)env->cp15.sctlr_el[2],
+-                    (unsigned long long)env->cp15.ttbr0_el[2]);
++                    (uint64_t)env->cp15.sctlr_el[1],
++                    (uint64_t)env->cp15.ttbr0_el[1],
++                    (uint64_t)env->cp15.hcr_el2,
++                    (uint64_t)env->cp15.vttbr_el2,
++                    (uint64_t)env->cp15.vtcr_el2,
++                    (uint64_t)env->cp15.sctlr_el[2],
++                    (uint64_t)env->cp15.ttbr0_el[2]);
+         }
+     }
+     if (cs->exception_index == EXCP_PREFETCH_ABORT && is_a64(env)) {
+@@ -10346,10 +10346,10 @@ void arm_cpu_do_interrupt(CPUState *cs)
+                     (unsigned long long)last_pc,
+                     env->exception.vaddress,
+                     env->exception.syndrome,
+-                    (unsigned long long)env->cp15.sctlr_el[arm_current_el(env)],
+-                    (unsigned long long)env->cp15.vttbr_el2,
+-                    (unsigned long long)env->cp15.vtcr_el2,
+-                    (unsigned long long)env->cp15.scr_el3);
++                    (uint64_t)env->cp15.sctlr_el[arm_current_el(env)],
++                    (uint64_t)env->cp15.vttbr_el2,
++                    (uint64_t)env->cp15.vtcr_el2,
++                    (uint64_t)env->cp15.scr_el3);
+         }
+     }
+     if (cs->exception_index == EXCP_HYP_TRAP && is_a64(env)) {
+@@ -10391,8 +10391,8 @@ void arm_cpu_do_interrupt(CPUState *cs)
+                     (unsigned long long)last_pc,
+                     env->xregs[0], env->xregs[1], env->xregs[2],
+                     env->xregs[3],
+-                    (unsigned long long)env->cp15.vttbr_el2,
+-                    (unsigned long long)env->cp15.ttbr0_el[2]);
++                    (uint64_t)env->cp15.vttbr_el2,
++                    (uint64_t)env->cp15.ttbr0_el[2]);
+         }
+     }
+ 
+diff --git a/target/arm/tcg/helper-a64.c b/target/arm/tcg/helper-a64.c
+index 5a8a4e1bd2535c0d238f4f42f0485b8c0c1a3d2d..975306de93e0acc128ce86353016230017b32955 100644
+--- a/target/arm/tcg/helper-a64.c
++++ b/target/arm/tcg/helper-a64.c
+@@ -658,14 +658,14 @@ void HELPER(exception_return)(CPUARMState *env, uint64_t new_pc)
+ 
+             /* Read siginfo_t: si_signo(+0), si_errno(+4), si_code(+8), si_addr(+0x10) */
+             int32_t si_signo = 0, si_errno = 0, si_code = 0;
+-            uint64_t si_addr = 0;
++            uint64_t sig_fault_addr = 0;
+             cpu_memory_rw_debug(cs, siginfo_va + 0, (uint8_t *)&si_signo, 4, false);
+             cpu_memory_rw_debug(cs, siginfo_va + 4, (uint8_t *)&si_errno, 4, false);
+             cpu_memory_rw_debug(cs, siginfo_va + 8, (uint8_t *)&si_code, 4, false);
+-            cpu_memory_rw_debug(cs, siginfo_va + 0x10, (uint8_t *)&si_addr, 8, false);
++            cpu_memory_rw_debug(cs, siginfo_va + 0x10, (uint8_t *)&sig_fault_addr, 8, false);
+ 
+             fprintf(stderr, "  MTK-INIT-SIGINFO signo=%d errno=%d code=%d addr=%#" PRIx64 "\n",
+-                    si_signo, si_errno, si_code, si_addr);
++                    si_signo, si_errno, si_code, sig_fault_addr);
+ 
+             /* Read ucontext_t.uc_mcontext: fault_address(+0xb0), regs[0..30](+0xb8), sp(+0x1b0), pc(+0x1b8), pstate(+0x1c0) */
+             uint64_t fault_addr = 0;
+diff --git a/tests/qtest/meson.build b/tests/qtest/meson.build
+index aa0abd4e66a6ddd959a1a1276f3a59fb1b26db45..3fe884c8e86b924e60119adbb6b6d7d050051bb6 100644
+--- a/tests/qtest/meson.build
++++ b/tests/qtest/meson.build
+@@ -268,7 +268,7 @@ qtests_aarch64 = \
+     ['tpm-tis-device-test', 'tpm-tis-device-swtpm-test'] : []) +                                         \
+   (config_all_devices.has_key('CONFIG_XLNX_ZYNQMP_ARM') ? ['xlnx-can-test', 'fuzz-xlnx-dp-test'] : []) + \
+   (config_all_devices.has_key('CONFIG_XLNX_VERSAL') ? ['xlnx-canfd-test', 'xlnx-versal-trng-test'] : []) + \
+-  (config_all_devices.has_key('CONFIG_MT6895') ? ['mtk-miu-test', 'mtk-pl-sram-test', 'mtk-mpidr-test', 'mtk-mt6375-test', 'mtk-usbdev-test', 'mtk-pinctrl-test', 'mtk-scmi-test', 'mtk-adsp-test', 'mtk-dsu-pmu-test', 'mtk-dbg-consys-test', 'mtk-gpueb-test', 'mtk-thermal-mdseq-test', 'mtk-cpufreq-dpmaif-mali-test'] : []) + \
++  (config_all_devices.has_key('CONFIG_MT6895') ? ['mtk-gce-test', 'mtk-spi-test', 'mtk-iommu-test', 'mtk-miu-test', 'mtk-pl-sram-test', 'mtk-mpidr-test', 'mtk-mt6375-test', 'mtk-usbdev-test', 'mtk-pinctrl-test', 'mtk-scmi-test', 'mtk-adsp-test', 'mtk-dsu-pmu-test', 'mtk-dbg-consys-test', 'mtk-gpueb-test', 'mtk-thermal-mdseq-test', 'mtk-cpufreq-dpmaif-mali-test'] : []) + \
+   (config_all_devices.has_key('CONFIG_RASPI') ? ['bcm2835-dma-test', 'bcm2835-i2c-test'] : []) +  \
+   (config_all_accel.has_key('CONFIG_TCG') and                                            \
+    config_all_devices.has_key('CONFIG_TPM_TIS_I2C') ? ['tpm-tis-i2c-test', 'tpm-tis-i2c-swtpm-test'] : []) + \
+diff --git a/tests/qtest/mtk-gce-test.c b/tests/qtest/mtk-gce-test.c
+new file mode 100644
+index 0000000000000000000000000000000000000000..36a045ca6489d235835a11ddaa3dc855d9826506
+--- /dev/null
++++ b/tests/qtest/mtk-gce-test.c
+@@ -0,0 +1,118 @@
++/*
++ * MT6895 GCE operand decoding and M4U data transfers.
++ * SPDX-License-Identifier: GPL-2.0-or-later
++ */
++#include "qemu/osdep.h"
++#include "libqtest.h"
++
++#define MDP_IOMMU 0x1e810000ULL
++#define GCE_THR   0x1e980100ULL
++#define DSI       0x14017000ULL
++#define CMD_IOVA  0x3fdfff000ULL
++#define DATA_IOVA 0x3fff00000ULL
++#define GCE_BIAS  0x40000000ULL
++
++static uint32_t pte(uint64_t pa, uint32_t mask)
++{
++    return (pa & mask) | (((pa >> 32) & 1) << 9) |
++           (((pa >> 33) & 1) << 4) | (((pa >> 34) & 1) << 5);
++}
++
++static void panel_command(QTestState *qts, uint32_t word)
++{
++    qtest_writel(qts, DSI + 0xd00, word);
++    qtest_writel(qts, DSI + 0x60, 1);
++    qtest_writel(qts, DSI, 0);
++    qtest_writel(qts, DSI, 1);
++    qtest_writel(qts, DSI, 0);
++}
++
++static void test_data_transfer(const void *data)
++{
++    unsigned variant = GPOINTER_TO_UINT(data);
++    uint64_t high = variant == 1 ? 0xc0000000ULL : 0;
++    uint64_t root = 0x40100000ULL + high;
++    uint64_t commands_l2 = 0x40200000ULL + high;
++    uint64_t data_l2 = 0x40201000ULL + high;
++    uint64_t commands = 0x40300000ULL + high;
++    uint64_t backing = 0x40400000ULL + high;
++    uint64_t source = DATA_IOVA + 0x80 + GCE_BIAS;
++    uint64_t target = DATA_IOVA + 0x104 + GCE_BIAS;
++    uint32_t expected = 0x6d2a49e1;
++    uint32_t pc = (CMD_IOVA + GCE_BIAS) >> 3;
++    uint64_t program[5];
++    QTestState *qts = qtest_init("-machine mt6895 -m 6G -smp 1 -nodefaults");
++
++    qtest_writel(qts, root + ((CMD_IOVA >> 20) & 0x3fff) * 4,
++                 pte(commands_l2, 0xfffffc00u) | 1);
++    qtest_writel(qts, commands_l2 + ((CMD_IOVA >> 12) & 0xff) * 4,
++                 pte(commands, 0xfffff000u) | 2);
++    qtest_writel(qts, root + ((DATA_IOVA >> 20) & 0x3fff) * 4,
++                 pte(data_l2, 0xfffffc00u) | 1);
++    if (variant != 3) {
++        qtest_writel(qts, data_l2, pte(backing, 0xfffff000u) | 2);
++    }
++    qtest_writel(qts, backing + 0x80, expected);
++    qtest_writel(qts, backing + 0x100, 0xfedcba98);
++    qtest_writel(qts, backing + 0x104, 0x12345678);
++    qtest_writel(qts, backing + 0x108, 0x89abcdef);
++
++    if (variant == 2) {
++        /* Real DCS state: sleep-out and display-on precede power-mode read. */
++        panel_command(qts, 0x00110500);
++        panel_command(qts, 0x00290500);
++        qtest_writel(qts, DSI + 0xd00, 0x00013700);
++        qtest_writel(qts, DSI + 0xd04, 0x000a0604);
++        qtest_writel(qts, DSI + 0x60, 2);
++        qtest_writel(qts, DSI, 1);
++        qtest_writel(qts, DSI, 0);
++        expected = 0x00009c22;
++        g_assert_cmphex(qtest_readl(qts, DSI + 0x74), ==, expected);
++        source = DSI + 0x74;
++    }
++
++    /* cmdq_pkt_read_addr: address low half is arg_b, destination is arg_a. */
++    program[0] = 0xa080000000000000ULL | (source >> 16);
++    program[1] = 0x8080000300000000ULL | (((source & 0xffff) | 2) << 16);
++    program[2] = 0xa080000000000000ULL | (target >> 16);
++    /* cmdq_pkt_write_indriect: arg_b names scratch register 3. */
++    program[3] = 0x9040000000030000ULL | (((target & 0xffff) | 2) << 32);
++    program[4] = 0x4000000000000001ULL;
++    for (unsigned i = 0; i < G_N_ELEMENTS(program); i++) {
++        qtest_writeq(qts, commands + i * 8, program[i]);
++    }
++    qtest_writel(qts, MDP_IOMMU, (root & 0xffffff80u) | (root >> 32));
++    qtest_writel(qts, GCE_THR + 0x20, pc);
++    qtest_writel(qts, GCE_THR + 0x24, pc + G_N_ELEMENTS(program));
++    qtest_writel(qts, GCE_THR + 0x14, 0x13);
++    qtest_writel(qts, GCE_THR + 0x04, 1);
++    qtest_clock_step(qts, 1000000);
++
++    if (variant == 3) {
++        g_assert_cmphex(qtest_readl(qts, GCE_THR + 0x10) & 0x12, !=, 0);
++        g_assert_cmphex(qtest_readl(qts, GCE_THR + 0x10) & 1, ==, 0);
++        expected = 0x12345678;
++    } else {
++        g_assert_cmphex(qtest_readl(qts, GCE_THR + 0x10) & 1, ==, 1);
++        g_assert_cmphex(qtest_readl(qts, GCE_THR + 0x20), ==,
++                        pc + G_N_ELEMENTS(program));
++    }
++    g_assert_cmphex(qtest_readl(qts, backing + 0x104), ==, expected);
++    g_assert_cmphex(qtest_readl(qts, backing + 0x100), ==, 0xfedcba98);
++    g_assert_cmphex(qtest_readl(qts, backing + 0x108), ==, 0x89abcdef);
++    qtest_quit(qts);
++}
++
++int main(int argc, char **argv)
++{
++    g_test_init(&argc, &argv, NULL);
++    qtest_add_data_func("/mt6895/gce/data-dma", GUINT_TO_POINTER(0),
++                        test_data_transfer);
++    qtest_add_data_func("/mt6895/gce/data-dma-high-physical", GUINT_TO_POINTER(1),
++                        test_data_transfer);
++    qtest_add_data_func("/mt6895/gce/dsi-read-to-memory", GUINT_TO_POINTER(2),
++                        test_data_transfer);
++    qtest_add_data_func("/mt6895/gce/unmapped-data-fault", GUINT_TO_POINTER(3),
++                        test_data_transfer);
++    return g_test_run();
++}
+diff --git a/tests/qtest/mtk-iommu-test.c b/tests/qtest/mtk-iommu-test.c
+new file mode 100644
+index 0000000000000000000000000000000000000000..7d45c0cf1239dcb9c711497e9106d3c14634911d
+--- /dev/null
++++ b/tests/qtest/mtk-iommu-test.c
+@@ -0,0 +1,59 @@
++/*
++ * MT6895 M4U page-table address-width tests through real GCE DMA fetch.
++ * SPDX-License-Identifier: GPL-2.0-or-later
++ */
++#include "qemu/osdep.h"
++#include "libqtest.h"
++
++#define MDP_IOMMU_BASE 0x1e810000ULL
++#define GCE_THREAD     0x1e980100ULL
++#define IOVA           0x3fdfff000ULL
++
++/* ARMv7 short-descriptor MediaTek extension, PA[34:32] in bits 5,4,9. */
++static uint32_t mtk_pte(uint64_t pa, uint32_t mask)
++{
++    return (pa & mask) | (((pa >> 32) & 1) << 9) |
++           (((pa >> 33) & 1) << 4) | (((pa >> 34) & 1) << 5);
++}
++
++static void test_m4u_dma_fetch(const void *data)
++{
++    unsigned high = GPOINTER_TO_UINT(data);
++    uint64_t root = 0x40100000ULL + ((high & 1) ? 0xc0000000ULL : 0);
++    uint64_t l2 = 0x40200000ULL + ((high & 2) ? 0xc0000000ULL : 0);
++    uint64_t packet = 0x40300000ULL + ((high & 2) ? 0xc0000000ULL : 0);
++    uint32_t pc = (IOVA + 0x40000000ULL) >> 3;
++    QTestState *qts = qtest_init("-machine mt6895 -m 6G -smp 1 -nodefaults");
++
++    qtest_writel(qts, root + ((IOVA >> 20) & 0x3fff) * 4,
++                 mtk_pte(l2, 0xfffffc00u) | 1);
++    qtest_writel(qts, l2 + ((IOVA >> 12) & 0xff) * 4,
++                 mtk_pte(packet, 0xfffff000u) | 2);
++    /* A genuine EOC with IRQ; no peripheral/event emulation is involved. */
++    qtest_writeq(qts, packet, 0x4000000000000001ULL);
++    qtest_writel(qts, MDP_IOMMU_BASE, (root & 0xffffff80u) | (root >> 32));
++    qtest_writel(qts, GCE_THREAD + 0x20, pc);
++    qtest_writel(qts, GCE_THREAD + 0x24, pc + 1);
++    qtest_writel(qts, GCE_THREAD + 0x14, 0x13);
++    qtest_writel(qts, GCE_THREAD + 0x04, 1);
++    qtest_clock_step(qts, 1000000);
++
++    /* This proves instruction fetch used the actual mapped backing RAM. */
++    g_assert_cmphex(qtest_readl(qts, GCE_THREAD + 0x10) & 1, ==, 1);
++    g_assert_cmphex(qtest_readl(qts, GCE_THREAD + 0x20), ==, pc + 1);
++    qtest_quit(qts);
++}
++
++int main(int argc, char **argv)
++{
++    g_test_init(&argc, &argv, NULL);
++    qtest_add_data_func("/mt6895/iommu/low-addresses",
++                        GUINT_TO_POINTER(0), test_m4u_dma_fetch);
++    qtest_add_data_func("/mt6895/iommu/high-root",
++                        GUINT_TO_POINTER(1), test_m4u_dma_fetch);
++    qtest_add_data_func("/mt6895/iommu/high-leaf",
++                        GUINT_TO_POINTER(2), test_m4u_dma_fetch);
++    qtest_add_data_func("/mt6895/iommu/high-root-and-leaf",
++                        GUINT_TO_POINTER(3), test_m4u_dma_fetch);
++    return g_test_run();
++}
+diff --git a/tests/qtest/mtk-spi-test.c b/tests/qtest/mtk-spi-test.c
+new file mode 100644
+index 0000000000000000000000000000000000000000..c65ce6744ee6383c6bc4186b7217f900018cd05b
+--- /dev/null
++++ b/tests/qtest/mtk-spi-test.c
+@@ -0,0 +1,133 @@
++#include "qemu/osdep.h"
++#include "libqtest.h"
++#include "qobject/qdict.h"
++#include "qobject/qlist.h"
++
++/*
++ * MT6895 SPI completion, mask and read-clear semantics.
++ * SPDX-License-Identifier: GPL-2.0-or-later
++ */
++#define SPI_BASE  0x11010000ULL
++#define SPI_CMD   (SPI_BASE + 0x18)
++#define SPI_ST0   (SPI_BASE + 0x1c)
++#define SPI_ST1   (SPI_BASE + 0x20)
++#define FINISH_IE (1u << 16)
++#define SPI_IRQ   203
++
++static char *find_gic(QTestState *qts)
++{
++    QDict *reply = qtest_qmp(qts, "{'execute':'qom-list','arguments':"
++                             "{'path':'/machine/unattached'}}");
++    QList *children = qdict_get_qlist(reply, "return");
++    const QListEntry *entry;
++    char *path = NULL;
++
++    QLIST_FOREACH_ENTRY(children, entry) {
++        QDict *child = qobject_to(QDict, qlist_entry_obj(entry));
++
++        if (strcmp(qdict_get_str(child, "type"), "child<arm-gicv3>") == 0) {
++            path = g_strdup_printf("/machine/unattached/%s",
++                                   qdict_get_str(child, "name"));
++            break;
++        }
++    }
++    qobject_unref(reply);
++    g_assert_nonnull(path);
++    return path;
++}
++
++static void test_spi_completion_mask(void)
++{
++    QTestState *qts = qtest_init("-machine mt6895 -m 256M -smp 1 -nodefaults");
++    g_autofree char *gic = find_gic(qts);
++
++    qtest_irq_intercept_in(qts, gic);
++    qtest_writel(qts, SPI_CMD, 1);
++    qtest_clock_step(qts, 1000000);
++    g_assert_cmphex(qtest_readl(qts, SPI_ST1), !=, 0);
++    g_assert_false(qtest_get_irq(qts, SPI_IRQ));
++
++    /* Masking does not discard completion, and mask writes update the line. */
++    qtest_writel(qts, SPI_CMD, FINISH_IE);
++    g_assert_true(qtest_get_irq(qts, SPI_IRQ));
++    qtest_writel(qts, SPI_CMD, 0);
++    g_assert_false(qtest_get_irq(qts, SPI_IRQ));
++    qtest_writel(qts, SPI_CMD, FINISH_IE);
++    g_assert_true(qtest_get_irq(qts, SPI_IRQ));
++    g_assert_cmphex(qtest_readl(qts, SPI_ST0), ==, 1);
++    g_assert_cmphex(qtest_readl(qts, SPI_ST0), ==, 0);
++    g_assert_false(qtest_get_irq(qts, SPI_IRQ));
++
++    /* The ordinary interrupt-driven transfer still delivers and acknowledges. */
++    qtest_writel(qts, SPI_CMD, FINISH_IE | 1);
++    qtest_clock_step(qts, 1000000);
++    g_assert_true(qtest_get_irq(qts, SPI_IRQ));
++    g_assert_cmphex(qtest_readl(qts, SPI_ST0), ==, 1);
++    g_assert_cmphex(qtest_readl(qts, SPI_ST0), ==, 0);
++    g_assert_false(qtest_get_irq(qts, SPI_IRQ));
++    /* Pause completion uses PAUSE_IE, independently of FINISH_IE. */
++    qtest_writel(qts, SPI_CMD, (1u << 17) | 0x10 | 1);
++    qtest_clock_step(qts, 1000000);
++    g_assert_true(qtest_get_irq(qts, SPI_IRQ));
++    qtest_writel(qts, SPI_CMD, FINISH_IE | 0x10);
++    g_assert_false(qtest_get_irq(qts, SPI_IRQ));
++    g_assert_cmphex(qtest_readl(qts, SPI_ST0), ==, 2);
++
++    /* Reset cancels the real transfer timer rather than completing it. */
++    qtest_writel(qts, SPI_CMD, FINISH_IE | 1);
++    qtest_writel(qts, SPI_CMD, FINISH_IE | 4);
++    qtest_clock_step(qts, 1000000);
++    g_assert_false(qtest_get_irq(qts, SPI_IRQ));
++    g_assert_cmphex(qtest_readl(qts, SPI_ST0), ==, 0);
++    qtest_quit(qts);
++}
++
++/* A real NVT register read spanning two FIFO packets under one CS. */
++static uint32_t nvt_packet(QTestState *qts, uint32_t cmd, uint32_t tx,
++                           unsigned length, bool resume)
++{
++    const uint64_t spi = 0x11012000;
++
++    qtest_writel(qts, spi + 0x04, (length - 1) << 16);
++    qtest_writel(qts, spi + 0x10, tx);
++    qtest_writel(qts, spi + 0x18, cmd | (resume ? 2 : 1));
++    qtest_clock_step(qts, 1000000);
++    g_assert_cmphex(qtest_readl(qts, spi + 0x20), !=, 0);
++    g_assert_cmphex(qtest_readl(qts, spi + 0x1c), ==, (cmd & 0x10) ? 2 : 1);
++    return qtest_readl(qts, spi + 0x14);
++}
++
++static void test_spi_split_frame(const void *data)
++{
++    bool software_cs = GPOINTER_TO_UINT(data);
++    uint32_t selected = software_cs ? (1u << 18) | (1u << 7) : 0x10;
++    uint32_t deselected = software_cs ? (1u << 18) : 0;
++    QTestState *qts = qtest_init("-machine mt6895 -m 256M -smp 1 -nodefaults");
++
++    /* Select page 0x20000, then write three bytes at its offset 0x40. */
++    qtest_writel(qts, 0x11012018, selected);
++    nvt_packet(qts, selected, 0x000004ff, 3, false);
++    qtest_writel(qts, 0x11012018, deselected);
++    qtest_writel(qts, 0x11012018, selected);
++    nvt_packet(qts, selected, 0xefcdabc0, 4, false);
++    qtest_writel(qts, 0x11012018, deselected);
++
++    qtest_writel(qts, 0x11012018, selected);
++    nvt_packet(qts, selected, 0x00000040, 2, false);
++    /* No new command/address is sent here: CS must keep the old frame. */
++    g_assert_cmphex(nvt_packet(qts, selected, 0, 3, !software_cs) & 0xffffff,
++                    ==, 0xefcdab);
++    qtest_writel(qts, 0x11012018, deselected);
++    qtest_quit(qts);
++}
++
++int main(int argc, char **argv)
++{
++    g_test_init(&argc, &argv, NULL);
++    qtest_add_func("/mt6895/spi/completion-mask", test_spi_completion_mask);
++    qtest_add_data_func("/mt6895/spi/hardware-cs-split-frame",
++                        GUINT_TO_POINTER(0), test_spi_split_frame);
++    qtest_add_data_func("/mt6895/spi/software-cs-split-frame",
++                        GUINT_TO_POINTER(1), test_spi_split_frame);
++    return g_test_run();
++}

@@ -1,0 +1,221 @@
+{
+  "acceptance_passed": true,
+  "commands": [
+    {
+      "request": {
+        "execute": "qmp_capabilities",
+        "id": 0
+      },
+      "reply": {
+        "return": {},
+        "id": 0
+      }
+    },
+    {
+      "request": {
+        "execute": "screendump",
+        "id": 1,
+        "arguments": {
+          "filename": "immediate-main-menu.png",
+          "format": "png"
+        }
+      },
+      "reply": {
+        "return": {},
+        "id": 1
+      }
+    },
+    {
+      "request": {
+        "execute": "send-key",
+        "id": 2,
+        "arguments": {
+          "keys": [
+            {
+              "type": "qcode",
+              "data": "volumedown"
+            }
+          ],
+          "hold-time": 150
+        }
+      },
+      "reply": {
+        "return": {},
+        "id": 2
+      }
+    },
+    {
+      "request": {
+        "execute": "screendump",
+        "id": 3,
+        "arguments": {
+          "filename": "immediate-volume-down.png",
+          "format": "png"
+        }
+      },
+      "reply": {
+        "return": {},
+        "id": 3
+      }
+    },
+    {
+      "request": {
+        "execute": "send-key",
+        "id": 4,
+        "arguments": {
+          "keys": [
+            {
+              "type": "qcode",
+              "data": "volumedown"
+            }
+          ],
+          "hold-time": 150
+        }
+      },
+      "reply": {
+        "return": {},
+        "id": 4
+      }
+    },
+    {
+      "request": {
+        "execute": "screendump",
+        "id": 5,
+        "arguments": {
+          "filename": "immediate-volume-down.png",
+          "format": "png"
+        }
+      },
+      "reply": {
+        "return": {},
+        "id": 5
+      }
+    },
+    {
+      "request": {
+        "execute": "input-send-event",
+        "id": 6,
+        "arguments": {
+          "events": [
+            {
+              "type": "abs",
+              "data": {
+                "axis": "x",
+                "value": 9232
+              }
+            },
+            {
+              "type": "abs",
+              "data": {
+                "axis": "y",
+                "value": 13352
+              }
+            },
+            {
+              "type": "btn",
+              "data": {
+                "down": true,
+                "button": "left"
+              }
+            }
+          ]
+        }
+      },
+      "reply": {
+        "return": {},
+        "id": 6
+      }
+    },
+    {
+      "request": {
+        "execute": "input-send-event",
+        "id": 7,
+        "arguments": {
+          "events": [
+            {
+              "type": "abs",
+              "data": {
+                "axis": "x",
+                "value": 9232
+              }
+            },
+            {
+              "type": "abs",
+              "data": {
+                "axis": "y",
+                "value": 13352
+              }
+            },
+            {
+              "type": "btn",
+              "data": {
+                "down": false,
+                "button": "left"
+              }
+            }
+          ]
+        }
+      },
+      "reply": {
+        "return": {},
+        "id": 7
+      }
+    },
+    {
+      "request": {
+        "execute": "screendump",
+        "id": 8,
+        "arguments": {
+          "filename": "immediate-WLAN-page.png",
+          "format": "png"
+        }
+      },
+      "reply": {
+        "return": {},
+        "id": 8
+      }
+    }
+  ],
+  "initial_ocr": "08:00\n\nBa\n\nSkyward\n\nQ BRR RK\n\nRedmi Note 11T Pro\n\n2\n\nxaga - OS2.0.12.0.ULOCNXM\n\nWLAN\n\nBx\n\nse\n\nat\n\nke\n\nERX\n\nfe 2\n\nREE\n\nia PRES\n\naR\n\naI\n",
+  "volume_attempts": [
+    {
+      "bbox_relative_to_y650": null,
+      "pixels": 0
+    },
+    {
+      "bbox_relative_to_y650": [
+        54,
+        34,
+        1026,
+        220
+      ],
+      "pixels": 179316
+    }
+  ],
+  "volume_menu_change": {
+    "bbox_relative_to_y650": [
+      54,
+      34,
+      1026,
+      220
+    ],
+    "pixels": 179316
+  },
+  "volume_navigation_passed": true,
+  "touch_target_from_actual_OCR": {
+    "text": "WLAN",
+    "x": 304.0,
+    "y": 1002.0
+  },
+  "wlan_page_ocr": "08:01\n\nBa\n\nWLAN\n\nWLAN\n",
+  "touch_menu_change": {
+    "bbox_relative_to_y650": [
+      36,
+      0,
+      1044,
+      1750
+    ],
+    "pixels": 1645145
+  },
+  "touch_navigation_passed": true
+}

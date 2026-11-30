@@ -1,0 +1,54 @@
+{
+  "workspace_files": {
+    "gki-prebuilts-6.12/kernel-6.12": "77bf0848e2a8d6bf76fadafd8386c608f63f87681adb2c63af41906fa73d7304",
+    "gki-prebuilts-6.12/System.map": "d354c7d104276371a2dacc55efd9eb546b9fb9241f85f5bccc1fe066282f3178",
+    "gki-prebuilts-6.12/abi.stg": "00a82cfa35fcae33318da3d08c53a449ab1f58c5cd3be9e19692ee50a601d79a",
+    "gki-prebuilts-6.12/vmlinux": "af363714efc89624b55f696762a8a76996c02a0a775d03792caf6d9fbe22cc86",
+    "gki-prebuilts-6.12/mii.ko": "d97b643b1df09de5f1be097cd2dcabb137fa8378c5894e0199eaddb80c87fa27",
+    "gki-prebuilts-6.12/usbnet.ko": "613ef7119699208de5547c59a1d35a880063ec402e63e7db68380f6a0bab11e3",
+    "gki-prebuilts-6.12/usbserial.ko": "97577a64cd06f1ed0a52ad67db13da6fd87a4bdcf95baf1927a7dc325330415e",
+    "kernel-src/out/.config": "03bcc443270563b6a17a7df090d4a6072706213fe3d4dc3a8e01782fac9149c5"
+  },
+  "case_files": {
+    "official-gki.config": "9e0e16973fa21c3d6873cc72067bb28e2e0a8285451c209cd78ee41934d959e9",
+    "official-kheaders.tar.xz": "e37d05fee54cb91895677f6bc884bbd3f9999ea5becd192de5a25cf26dd3fa8c",
+    "old-recovery-module-load.json": "b1c1e76f0085d3d06a2722af8c4689ac2f08e111cb3dcc17ac19c0a921e0a696",
+    "firmware/gpt.json": "ae3c451cefb9f27d1f2a81f14bdbf0c5c00725f2ba281e3d5ad8697622a98366",
+    "super-lpmetadata.json": "a76ee933ed5d9dce87964db4d038ae998af8e232da212703ba3204b1dc6c58f2"
+  },
+  "official_common_revision": "501f58f107abffc12890886764a1be3641742660",
+  "prebuilt_revision": "53f5d249d8ca2d350a65cdf8e8131599b1c9f9e0",
+  "release": "6.12.38-android16-5-g501f58f107ab-ab13974591-4k",
+  "prebuilt_repository": "https://android.googlesource.com/kernel/prebuilts/6.12/arm64",
+  "common_repository": "https://android.googlesource.com/kernel/common",
+  "gki_build_id": 13974591,
+  "compiler": {
+    "revision": "b3a530ec6537146650e42be89f1089e9a3588460",
+    "clang": "19.0.1 r536225",
+    "official_packaging_build": 12833971,
+    "selected_same_revision_packaging_build": 12701618,
+    "packaging_byte_identity": false
+  },
+  "baseline_files": {
+    "boot.img": "ad0922a390b9ffb7a8f533dafa466ffa4bd7f260940fec114ff16d56e03b9463",
+    "vendor_boot.img": "2a59e9f86965f8a532d7c6a58b5549895d51156e6275d0d89d47d85c07b8d5ca",
+    "vendor_dlkm.img": "ea43ca610963a56ccb105ae38015d31d31d0317221242e789fe5d253d9a25231",
+    "module-audit.json": "55c2688c22e8edfa6562f1fc070b349e8f937c90c357359fd0fee5be2fff931a"
+  },
+  "dtbo_sha256": "8e8503cd2cdd8d7c7915e8cb7f36a796ad994e1ede39b9a0d922657f45ef6296",
+  "recovery_module_count": 157,
+  "omitted_optional_seeds": [
+    "8250_mtk",
+    "cqhci",
+    "drm_display_helper",
+    "isee",
+    "mt6359p_battery",
+    "mtk-uart-apdma",
+    "mtk_wdt",
+    "rpmb-core"
+  ],
+  "rom_files": {
+    "boot.img": "77c6ac236965f72e7ee4a3f265331edb7adee987e35d4cc7811fe6f8f3aa8dbf",
+    "vendor_boot.img": "6060051a5bb50ece095d89d2e2f641e3951d99dcdf826741169effaf822dfd37"
+  }
+}

@@ -1,0 +1,709 @@
+{
+  "acceptance_passed": true,
+  "commands": [
+    {
+      "request": {
+        "execute": "qmp_capabilities",
+        "id": 0
+      },
+      "reply": {
+        "return": {},
+        "id": 0
+      }
+    },
+    {
+      "request": {
+        "execute": "query-status",
+        "id": 1
+      },
+      "reply": {
+        "return": {
+          "status": "running",
+          "running": true
+        },
+        "id": 1
+      }
+    },
+    {
+      "request": {
+        "execute": "screendump",
+        "id": 2,
+        "arguments": {
+          "filename": "soak-before-wake.png",
+          "format": "png"
+        }
+      },
+      "reply": {
+        "return": {},
+        "id": 2
+      }
+    },
+    {
+      "request": {
+        "execute": "send-key",
+        "id": 3,
+        "arguments": {
+          "keys": [
+            {
+              "type": "qcode",
+              "data": "power"
+            }
+          ],
+          "hold-time": 150
+        }
+      },
+      "reply": {
+        "return": {},
+        "id": 3
+      }
+    },
+    {
+      "request": {
+        "execute": "screendump",
+        "id": 4,
+        "arguments": {
+          "filename": "soak-after-power-wake.png",
+          "format": "png"
+        }
+      },
+      "reply": {
+        "return": {},
+        "id": 4
+      }
+    },
+    {
+      "request": {
+        "execute": "input-send-event",
+        "id": 5,
+        "arguments": {
+          "events": [
+            {
+              "type": "abs",
+              "data": {
+                "axis": "x",
+                "value": 2915
+              }
+            },
+            {
+              "type": "abs",
+              "data": {
+                "axis": "y",
+                "value": 3025
+              }
+            },
+            {
+              "type": "btn",
+              "data": {
+                "down": true,
+                "button": "left"
+              }
+            }
+          ]
+        }
+      },
+      "reply": {
+        "return": {},
+        "id": 5
+      }
+    },
+    {
+      "request": {
+        "execute": "input-send-event",
+        "id": 6,
+        "arguments": {
+          "events": [
+            {
+              "type": "abs",
+              "data": {
+                "axis": "x",
+                "value": 2915
+              }
+            },
+            {
+              "type": "abs",
+              "data": {
+                "axis": "y",
+                "value": 3025
+              }
+            },
+            {
+              "type": "btn",
+              "data": {
+                "down": false,
+                "button": "left"
+              }
+            }
+          ]
+        }
+      },
+      "reply": {
+        "return": {},
+        "id": 6
+      }
+    },
+    {
+      "request": {
+        "execute": "screendump",
+        "id": 7,
+        "arguments": {
+          "filename": "soak-main-menu.png",
+          "format": "png"
+        }
+      },
+      "reply": {
+        "return": {},
+        "id": 7
+      }
+    },
+    {
+      "request": {
+        "execute": "input-send-event",
+        "id": 8,
+        "arguments": {
+          "events": [
+            {
+              "type": "abs",
+              "data": {
+                "axis": "x",
+                "value": 9232
+              }
+            },
+            {
+              "type": "abs",
+              "data": {
+                "axis": "y",
+                "value": 13352
+              }
+            },
+            {
+              "type": "btn",
+              "data": {
+                "down": true,
+                "button": "left"
+              }
+            }
+          ]
+        }
+      },
+      "reply": {
+        "return": {},
+        "id": 8
+      }
+    },
+    {
+      "request": {
+        "execute": "input-send-event",
+        "id": 9,
+        "arguments": {
+          "events": [
+            {
+              "type": "abs",
+              "data": {
+                "axis": "x",
+                "value": 9232
+              }
+            },
+            {
+              "type": "abs",
+              "data": {
+                "axis": "y",
+                "value": 13352
+              }
+            },
+            {
+              "type": "btn",
+              "data": {
+                "down": false,
+                "button": "left"
+              }
+            }
+          ]
+        }
+      },
+      "reply": {
+        "return": {},
+        "id": 9
+      }
+    },
+    {
+      "request": {
+        "execute": "screendump",
+        "id": 10,
+        "arguments": {
+          "filename": "soak-WLAN-page.png",
+          "format": "png"
+        }
+      },
+      "reply": {
+        "return": {},
+        "id": 10
+      }
+    },
+    {
+      "request": {
+        "execute": "input-send-event",
+        "id": 11,
+        "arguments": {
+          "events": [
+            {
+              "type": "abs",
+              "data": {
+                "axis": "x",
+                "value": 2915
+              }
+            },
+            {
+              "type": "abs",
+              "data": {
+                "axis": "y",
+                "value": 3025
+              }
+            },
+            {
+              "type": "btn",
+              "data": {
+                "down": true,
+                "button": "left"
+              }
+            }
+          ]
+        }
+      },
+      "reply": {
+        "return": {},
+        "id": 11
+      }
+    },
+    {
+      "request": {
+        "execute": "input-send-event",
+        "id": 12,
+        "arguments": {
+          "events": [
+            {
+              "type": "abs",
+              "data": {
+                "axis": "x",
+                "value": 2915
+              }
+            },
+            {
+              "type": "abs",
+              "data": {
+                "axis": "y",
+                "value": 3025
+              }
+            },
+            {
+              "type": "btn",
+              "data": {
+                "down": false,
+                "button": "left"
+              }
+            }
+          ]
+        }
+      },
+      "reply": {
+        "return": {},
+        "id": 12
+      }
+    },
+    {
+      "request": {
+        "execute": "screendump",
+        "id": 13,
+        "arguments": {
+          "filename": "soak-main-menu.png",
+          "format": "png"
+        }
+      },
+      "reply": {
+        "return": {},
+        "id": 13
+      }
+    },
+    {
+      "request": {
+        "execute": "input-send-event",
+        "id": 14,
+        "arguments": {
+          "events": [
+            {
+              "type": "abs",
+              "data": {
+                "axis": "x",
+                "value": 9232
+              }
+            },
+            {
+              "type": "abs",
+              "data": {
+                "axis": "y",
+                "value": 13352
+              }
+            },
+            {
+              "type": "btn",
+              "data": {
+                "down": true,
+                "button": "left"
+              }
+            }
+          ]
+        }
+      },
+      "reply": {
+        "return": {},
+        "id": 14
+      }
+    },
+    {
+      "request": {
+        "execute": "input-send-event",
+        "id": 15,
+        "arguments": {
+          "events": [
+            {
+              "type": "abs",
+              "data": {
+                "axis": "x",
+                "value": 9232
+              }
+            },
+            {
+              "type": "abs",
+              "data": {
+                "axis": "y",
+                "value": 13352
+              }
+            },
+            {
+              "type": "btn",
+              "data": {
+                "down": false,
+                "button": "left"
+              }
+            }
+          ]
+        }
+      },
+      "reply": {
+        "return": {},
+        "id": 15
+      }
+    },
+    {
+      "request": {
+        "execute": "screendump",
+        "id": 16,
+        "arguments": {
+          "filename": "soak-WLAN-page.png",
+          "format": "png"
+        }
+      },
+      "reply": {
+        "return": {},
+        "id": 16
+      }
+    },
+    {
+      "request": {
+        "execute": "input-send-event",
+        "id": 17,
+        "arguments": {
+          "events": [
+            {
+              "type": "abs",
+              "data": {
+                "axis": "x",
+                "value": 2915
+              }
+            },
+            {
+              "type": "abs",
+              "data": {
+                "axis": "y",
+                "value": 3025
+              }
+            },
+            {
+              "type": "btn",
+              "data": {
+                "down": true,
+                "button": "left"
+              }
+            }
+          ]
+        }
+      },
+      "reply": {
+        "return": {},
+        "id": 17
+      }
+    },
+    {
+      "request": {
+        "execute": "input-send-event",
+        "id": 18,
+        "arguments": {
+          "events": [
+            {
+              "type": "abs",
+              "data": {
+                "axis": "x",
+                "value": 2915
+              }
+            },
+            {
+              "type": "abs",
+              "data": {
+                "axis": "y",
+                "value": 3025
+              }
+            },
+            {
+              "type": "btn",
+              "data": {
+                "down": false,
+                "button": "left"
+              }
+            }
+          ]
+        }
+      },
+      "reply": {
+        "return": {},
+        "id": 18
+      }
+    },
+    {
+      "request": {
+        "execute": "screendump",
+        "id": 19,
+        "arguments": {
+          "filename": "soak-main-menu.png",
+          "format": "png"
+        }
+      },
+      "reply": {
+        "return": {},
+        "id": 19
+      }
+    },
+    {
+      "request": {
+        "execute": "input-send-event",
+        "id": 20,
+        "arguments": {
+          "events": [
+            {
+              "type": "abs",
+              "data": {
+                "axis": "x",
+                "value": 9232
+              }
+            },
+            {
+              "type": "abs",
+              "data": {
+                "axis": "y",
+                "value": 13352
+              }
+            },
+            {
+              "type": "btn",
+              "data": {
+                "down": true,
+                "button": "left"
+              }
+            }
+          ]
+        }
+      },
+      "reply": {
+        "return": {},
+        "id": 20
+      }
+    },
+    {
+      "request": {
+        "execute": "input-send-event",
+        "id": 21,
+        "arguments": {
+          "events": [
+            {
+              "type": "abs",
+              "data": {
+                "axis": "x",
+                "value": 9232
+              }
+            },
+            {
+              "type": "abs",
+              "data": {
+                "axis": "y",
+                "value": 13352
+              }
+            },
+            {
+              "type": "btn",
+              "data": {
+                "down": false,
+                "button": "left"
+              }
+            }
+          ]
+        }
+      },
+      "reply": {
+        "return": {},
+        "id": 21
+      }
+    },
+    {
+      "request": {
+        "execute": "screendump",
+        "id": 22,
+        "arguments": {
+          "filename": "soak-WLAN-page.png",
+          "format": "png"
+        }
+      },
+      "reply": {
+        "return": {},
+        "id": 22
+      }
+    },
+    {
+      "request": {
+        "execute": "input-send-event",
+        "id": 23,
+        "arguments": {
+          "events": [
+            {
+              "type": "abs",
+              "data": {
+                "axis": "x",
+                "value": 2915
+              }
+            },
+            {
+              "type": "abs",
+              "data": {
+                "axis": "y",
+                "value": 3025
+              }
+            },
+            {
+              "type": "btn",
+              "data": {
+                "down": true,
+                "button": "left"
+              }
+            }
+          ]
+        }
+      },
+      "reply": {
+        "return": {},
+        "id": 23
+      }
+    },
+    {
+      "request": {
+        "execute": "input-send-event",
+        "id": 24,
+        "arguments": {
+          "events": [
+            {
+              "type": "abs",
+              "data": {
+                "axis": "x",
+                "value": 2915
+              }
+            },
+            {
+              "type": "abs",
+              "data": {
+                "axis": "y",
+                "value": 3025
+              }
+            },
+            {
+              "type": "btn",
+              "data": {
+                "down": false,
+                "button": "left"
+              }
+            }
+          ]
+        }
+      },
+      "reply": {
+        "return": {},
+        "id": 24
+      }
+    },
+    {
+      "request": {
+        "execute": "screendump",
+        "id": 25,
+        "arguments": {
+          "filename": "soak-final-main-menu.png",
+          "format": "png"
+        }
+      },
+      "reply": {
+        "return": {},
+        "id": 25
+      }
+    },
+    {
+      "request": {
+        "execute": "query-status",
+        "id": 26
+      },
+      "reply": {
+        "return": {
+          "status": "running",
+          "running": true
+        },
+        "id": 26
+      }
+    }
+  ],
+  "kind": "delayed native touchscreen page transitions on the unchanged release images",
+  "guest_uptime_seconds_at_start": 1625.113081,
+  "qemu_status_before": {
+    "status": "running",
+    "running": true
+  },
+  "before_wake_ocr": "",
+  "after_power_wake_ocr": "08:27\n\nBa\n\nWLAN\n\nWLAN\n",
+  "cycles": [
+    {
+      "cycle": 1,
+      "home_ocr": "08:27\n\nBa\n\nSkyward\n\nQ BRR RK\n\nRedmi Note 11T Pro\n\n2\n\nxaga - OS2.0.12.0.ULOCNXM\n\nWLAN\n\nBx\n\nse\n\nat\n\nke\n\nERX\n\nfe 2\n\nREE\n\nia PRES\n\naR\n\naI\n",
+      "page_ocr": "08:27\n\nBa\n\nWLAN\n\nWLAN\n",
+      "passed": true
+    },
+    {
+      "cycle": 2,
+      "home_ocr": "08:27\n\nBa\n\nSkyward\n\nQ BRR RK\n\nRedmi Note 11T Pro\n\n2\n\nxaga - OS2.0.12.0.ULOCNXM\n\nWLAN\n\nBx\n\nse\n\nat\n\nke\n\nERX\n\nfe 2\n\nREE\n\nia PRES\n\naR\n\naI\n",
+      "page_ocr": "08:27\n\nBa\n\nWLAN\n\nWLAN\n",
+      "passed": true
+    },
+    {
+      "cycle": 3,
+      "home_ocr": "08:27\n\nBa\n\nSkyward\n\nQ BRR RK\n\nRedmi Note 11T Pro\n\n2\n\nxaga - OS2.0.12.0.ULOCNXM\n\nWLAN\n\nBx\n\nse\n\nat\n\nke\n\nERX\n\nfe 2\n\nREE\n\nia PRES\n\naR\n\naI\n",
+      "page_ocr": "08:27\n\nBa\n\nWLAN\n\nWLAN\n",
+      "passed": true
+    }
+  ],
+  "final_ocr": "08:27\n\nBa\n\nSkyward\n\nQ BRR RK\n\nRedmi Note 11T Pro\n\n2\n\nxaga - OS2.0.12.0.ULOCNXM\n\nWLAN\n\nBx\n\nse\n\nat\n\nke\n\nERX\n\nfe 2\n\nREE\n\nia PRES\n\naR\n\naI\n",
+  "qemu_status_after": {
+    "status": "running",
+    "running": true
+  }
+}

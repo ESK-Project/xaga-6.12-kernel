@@ -1,0 +1,25 @@
+{
+  "check_only": false,
+  "source_unchanged": true,
+  "core_configuration_unchanged": true,
+  "protected_module_count": 101,
+  "permitted_import_count": 9265,
+  "generated_inputs": {
+    "protected_module_names_list": {
+      "sha256": "cadf8cf671bb022084795b459db7e0d0a9e84bf759ef6a3e202d5470e6580482",
+      "regenerated_from_official_inputs": true
+    },
+    "abi_symbollist.raw": {
+      "sha256": "74976b5eb5ee0f30fc6aacbfc93308607f061fbbba10d2c26e48891d9db02de3",
+      "regenerated_from_official_inputs": true
+    },
+    "scripts/module.lds": {
+      "sha256": "39cde573cd77987135835d781aa2b31b7382e9d1cc1d4fca2d611a3a4501484d",
+      "regenerated_from_official_inputs": true
+    },
+    "native_resolve_btfids": {
+      "sha256": "e6d295c96d3d1b2642a8cb9d93d5cdad58bb5f5403a6047e88b633ba0a9b31da",
+      "native_host_only": true
+    }
+  }
+}

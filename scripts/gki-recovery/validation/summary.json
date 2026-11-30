@@ -1,0 +1,46 @@
+{
+  "scope": "Xaga simulator Recovery acceptance on unchanged Google GKI; full Android and device certification are outside this milestone",
+  "source_bases": {
+    "kernel-src": "a37a567144bae52d2ac785e4f927aca58fcbac99",
+    "qemu-xaga": "44555b758834330f386543f785499f369355cf43"
+  },
+  "official_kernel_release": "6.12.38-android16-5-g501f58f107ab-ab13974591-4k",
+  "official_Image_sha256": "77bf0848e2a8d6bf76fadafd8386c608f63f87681adb2c63af41906fa73d7304",
+  "modules": {
+    "total": 157,
+    "vendor_recompiled": 146,
+    "exact_common_helpers_recompiled": 8,
+    "original_signed_Google": 3,
+    "actually_loaded_in_diagnostic_boot": 157
+  },
+  "kernel_core_source_and_config_unchanged": true,
+  "root_images_from_independent_clean_reproduction": true,
+  "engineering_avb_images_are_the_exact_cold_boot_tested_bytes": true,
+  "OEM_production_trust": false,
+  "private_AVB_key_included": false,
+  "recovery_userspace": "Skyward DRM 0.5.1; optional haptics config omitted; original binary unchanged",
+  "original_ROM_fbdev_Recovery_UI_passed": false,
+  "native_volume_navigation_passed": true,
+  "native_touch_to_WLAN_page_passed": true,
+  "independent_reproduction_soak_seconds_before_power_wake": 308.210098,
+  "independent_reproduction_navigation_cycles": 3,
+  "earlier_release_soak_seconds_before_power_wake": 1625.113081,
+  "native_mounted_filesystems": [
+    "vendor",
+    "vendor_dlkm",
+    "odm",
+    "odm_dlkm",
+    "product",
+    "system",
+    "system_ext",
+    "mi_ext"
+  ],
+  "hardware_regression_passed_counts": {
+    "mtk-gce-test": 4,
+    "mtk-spi-test": 3,
+    "mtk-iommu-test": 4
+  },
+  "compiler_packaging_byte_identity": false,
+  "initial_DRM_device_readiness_retry_by_existing_init": true,
+  "provenance": "Recorded validation of the independent build before publication; source bases identify the synchronized upstream inputs."
+}
