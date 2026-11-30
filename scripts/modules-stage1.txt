@@ -120,6 +120,9 @@ kfifo_buf.ko
 industrialio-triggered-buffer.ko
 mt6375-adc.ko
 mt6375-auxadc.ko
+mt6375-charger.ko
+mt6375-battery.ko
+mtk_battery_manager.ko
 tcpc_mt6375.ko
 tcpc_mt6379.ko
 tcpc_rt1711h.ko
