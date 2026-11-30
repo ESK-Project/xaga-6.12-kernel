@@ -1,3 +1,9 @@
 # XAGA-PORT: Xiaomi touch extensions (sysfs/gesture ABI used by MIUI/HyperOS).
 # Ported from the xaga 6.12 reference tree (xiaomi-touch/).
+# Only build when the parent Makefile selects this provider. Both
+# touchscreen/xiaomi and touchscreen/xiaomi_touch produce xiaomi_touch.ko;
+# scripts/build-vendor.sh walks leaf directories directly, so the parent's
+# ifeq guard alone does not stop this one from being picked up.
+ifeq ($(filter y m,$(CONFIG_TOUCHSCREEN_XIAOMI_TOUCHFEATURE)),)
 obj-m += xiaomi_touch.o
+endif

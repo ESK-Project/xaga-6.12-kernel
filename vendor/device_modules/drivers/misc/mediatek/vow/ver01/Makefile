@@ -19,4 +19,9 @@ ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/vow
 mtk-vow-objs := \
 	vow.o \
 	vow_scp.o
+# Only the DSP version selected by the parent Makefile may build mtk-vow.o.
+# scripts/build-vendor.sh walks leaf directories and would otherwise pick up
+# both ver01 and ver02, producing two mtk-vow.ko with the same exports.
+ifeq ($(DSP_VERSION),ver01)
 obj-$(CONFIG_MTK_VOW_SUPPORT) += mtk-vow.o
+endif

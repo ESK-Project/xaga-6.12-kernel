@@ -10,10 +10,12 @@ package(
 
 define_mgk_ddk_ko(
     name = "adsp-v2",
+    # adsp_platform.c is built by the parent //adsp:adsp target; building the
+    # v2 copy here would export the same adsp_mt_* symbols twice.
     srcs = glob([
         "*.h",
         "*.c",
-    ]),
+    ], exclude = ["adsp_platform.c"]),
     copts = [
     ],
     header_deps = [
