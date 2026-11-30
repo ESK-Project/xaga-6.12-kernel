@@ -61,6 +61,7 @@ obj-y += drivers/mailbox/
 obj-y += drivers/interconnect/
 
 obj-y += drivers/i2c/busses/
+obj-y += drivers/spi/
 
 obj-y += drivers/pwm/
 

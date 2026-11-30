@@ -19521,6 +19521,11 @@ static const struct of_device_id mtk_dsi_of_match[] = {
  * component_add() may bind the master synchronously and may itself defer; that
  * must not turn a successful platform probe into destruction of the DSI bus.
  */
+static int mtk_dsi_match_panel_node(struct device *dev, void *data)
+{
+	return device_match_of_node(dev, data);
+}
+
 static void mtk_dsi_component_work(struct work_struct *work)
 {
 	struct mtk_dsi *dsi = container_of(to_delayed_work(work),
@@ -19528,6 +19533,7 @@ static void mtk_dsi_component_work(struct work_struct *work)
 	struct device *dev = dsi->dev;
 	struct device_node *endpoint, *remote;
 	struct mipi_dsi_device *panel_dsi = NULL;
+	struct device *panel_dev;
 	struct drm_panel *panel = NULL;
 	struct drm_bridge *bridge = NULL;
 	unsigned int alias = mtk_ddp_comp_get_alias(dsi->ddp_comp.id);
@@ -19541,7 +19547,12 @@ static void mtk_dsi_component_work(struct work_struct *work)
 		of_node_put(endpoint);
 		if (!remote)
 			goto retry;
-		panel_dsi = of_find_mipi_dsi_device_by_node(remote);
+		/* DSI devices are children of their host. Keep the reference returned
+		 * by the public KMI device lookup, as the bus-specific helper does.
+		 */
+		panel_dev = device_find_child(dsi->host.dev, remote,
+					      mtk_dsi_match_panel_node);
+		panel_dsi = panel_dev ? to_mipi_dsi_device(panel_dev) : NULL;
 		if (!panel_dsi) {
 			dev_info_ratelimited(dev, "XAGA-DSI: no mipi-dsi device for %pOF (host not registered?)\n", remote);
 			of_node_put(remote);

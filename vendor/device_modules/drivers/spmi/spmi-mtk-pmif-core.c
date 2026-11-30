@@ -15,6 +15,7 @@
 #include <linux/sched/clock.h>
 #include <linux/sched/mm.h>
 #include <linux/spmi.h>
+#include <linux/slab.h>
 #include <linux/irq.h>
 #include <linux/timer.h>
 #include <linux/jiffies.h>
@@ -2568,6 +2569,42 @@ static void pmif_spmi_mrdump_register(struct platform_device *pdev, struct pmif 
 }
 #endif
 
+#if !defined(CONFIG_FPGA_EARLY_PORTING)
+struct mtk_pmif_clocks {
+	struct clk_bulk_data *clks;
+	int num_clks;
+};
+
+static void mtk_pmif_disable_clocks(void *data)
+{
+	struct mtk_pmif_clocks *clocks = data;
+
+	clk_bulk_disable_unprepare(clocks->num_clks, clocks->clks);
+}
+
+static int mtk_pmif_enable_clocks(struct device *dev)
+{
+	struct mtk_pmif_clocks *clocks;
+	int ret;
+
+	clocks = devm_kzalloc(dev, sizeof(*clocks), GFP_KERNEL);
+	if (!clocks)
+		return -ENOMEM;
+
+	ret = devm_clk_bulk_get_all(dev, &clocks->clks);
+	if (ret <= 0)
+		return ret;
+	clocks->num_clks = ret;
+
+	ret = clk_bulk_prepare_enable(clocks->num_clks, clocks->clks);
+	if (ret)
+		return ret;
+
+	/* GKI exports these APIs; disable before devm releases the clocks. */
+	return devm_add_action_or_reset(dev, mtk_pmif_disable_clocks, clocks);
+}
+#endif
+
 static int mtk_spmi_probe(struct platform_device *pdev)
 {
 	struct pmif *arb;
@@ -2717,13 +2754,11 @@ static int mtk_spmi_probe(struct platform_device *pdev)
 			goto err_put_ctrl;
 		}
 	} else if (arb->caps == 6) {
-		struct clk_bulk_data *clks;
-
 		/* XAGA-PORT: pmif-mt6895-clocks -- use the clocks actually in DT.
 		 * xaga has three vlp_* clocks, not six mandatory muxes.
 		 * This also propagates -EPROBE_DEFER and unwinds partial enables.
 		 */
-		err = devm_clk_bulk_get_all_enable(&pdev->dev, &clks);
+		err = mtk_pmif_enable_clocks(&pdev->dev);
 		if (err) {
 			dev_err_probe(&pdev->dev, err, "Failed to enable PMIF clocks\n");
 			goto err_put_ctrl;

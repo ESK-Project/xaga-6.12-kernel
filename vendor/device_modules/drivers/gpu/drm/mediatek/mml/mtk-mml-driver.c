@@ -3069,7 +3069,7 @@ static struct kthread_worker *mml_worker_create(const char *name)
 {
 	struct kthread_worker *kt;
 
-	kt = kthread_create_worker(0, name);
+	kt = kthread_create_worker(0, "%s", name);
 	if (IS_ERR(kt)) {
 		/* create thread fail */
 		mml_log("%s create thread %s fail %pe", __func__, name, kt);

@@ -610,7 +610,7 @@ ssize_t mtk_pctrl_show_one_pin(struct mtk_pinctrl *hw,
 	if (val < 0) {
 		pullen = -1;
 	} else if (!val && pullen >= MTK_PULL_SET_RSEL_000
-		&& pullen <= MTK_PULL_SET_RSEL_MAX) {
+		&& pullen <= MTK_PULL_SET_RSEL_111) {
 		rsel = pullen - MTK_PULL_SET_RSEL_000;
 		if (pullup == 2) {
 			pullup = 0;

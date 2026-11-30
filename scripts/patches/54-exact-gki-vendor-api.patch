@@ -1,0 +1,344 @@
+diff --git a/vendor/device_modules/Kbuild b/vendor/device_modules/Kbuild
+index 4e5c86938f714fbabb8bce6083606fba8a78f4df..3fcfa64e0ff6f54b9a650f3105648bed70be1272 100644
+--- a/vendor/device_modules/Kbuild
++++ b/vendor/device_modules/Kbuild
+@@ -61,6 +61,7 @@ obj-y += drivers/mailbox/
+ obj-y += drivers/interconnect/
+ 
+ obj-y += drivers/i2c/busses/
++obj-y += drivers/spi/
+ 
+ obj-y += drivers/pwm/
+ 
+diff --git a/vendor/device_modules/drivers/gpu/drm/mediatek/mediatek_v2/mtk_dsi.c b/vendor/device_modules/drivers/gpu/drm/mediatek/mediatek_v2/mtk_dsi.c
+index 53146a7c722f75b23344015457fd05b134afbd92..5190bb6c8365819f59d85c8f716658179d0959ea 100644
+--- a/vendor/device_modules/drivers/gpu/drm/mediatek/mediatek_v2/mtk_dsi.c
++++ b/vendor/device_modules/drivers/gpu/drm/mediatek/mediatek_v2/mtk_dsi.c
+@@ -19521,6 +19521,11 @@ static const struct of_device_id mtk_dsi_of_match[] = {
+  * component_add() may bind the master synchronously and may itself defer; that
+  * must not turn a successful platform probe into destruction of the DSI bus.
+  */
++static int mtk_dsi_match_panel_node(struct device *dev, void *data)
++{
++	return device_match_of_node(dev, data);
++}
++
+ static void mtk_dsi_component_work(struct work_struct *work)
+ {
+ 	struct mtk_dsi *dsi = container_of(to_delayed_work(work),
+@@ -19528,6 +19533,7 @@ static void mtk_dsi_component_work(struct work_struct *work)
+ 	struct device *dev = dsi->dev;
+ 	struct device_node *endpoint, *remote;
+ 	struct mipi_dsi_device *panel_dsi = NULL;
++	struct device *panel_dev;
+ 	struct drm_panel *panel = NULL;
+ 	struct drm_bridge *bridge = NULL;
+ 	unsigned int alias = mtk_ddp_comp_get_alias(dsi->ddp_comp.id);
+@@ -19541,7 +19547,12 @@ static void mtk_dsi_component_work(struct work_struct *work)
+ 		of_node_put(endpoint);
+ 		if (!remote)
+ 			goto retry;
+-		panel_dsi = of_find_mipi_dsi_device_by_node(remote);
++		/* DSI devices are children of their host. Keep the reference returned
++		 * by the public KMI device lookup, as the bus-specific helper does.
++		 */
++		panel_dev = device_find_child(dsi->host.dev, remote,
++					      mtk_dsi_match_panel_node);
++		panel_dsi = panel_dev ? to_mipi_dsi_device(panel_dev) : NULL;
+ 		if (!panel_dsi) {
+ 			dev_info_ratelimited(dev, "XAGA-DSI: no mipi-dsi device for %pOF (host not registered?)\n", remote);
+ 			of_node_put(remote);
+diff --git a/vendor/device_modules/drivers/gpu/drm/mediatek/mml/mtk-mml-driver.c b/vendor/device_modules/drivers/gpu/drm/mediatek/mml/mtk-mml-driver.c
+index 6eeb0c9bd697be644f5af2b7692b88074fd103f4..6a9f8f58d19e054fdcac29023e7911a6e568e811 100644
+--- a/vendor/device_modules/drivers/gpu/drm/mediatek/mml/mtk-mml-driver.c
++++ b/vendor/device_modules/drivers/gpu/drm/mediatek/mml/mtk-mml-driver.c
+@@ -3069,7 +3069,7 @@ static struct kthread_worker *mml_worker_create(const char *name)
+ {
+ 	struct kthread_worker *kt;
+ 
+-	kt = kthread_create_worker(0, name);
++	kt = kthread_create_worker(0, "%s", name);
+ 	if (IS_ERR(kt)) {
+ 		/* create thread fail */
+ 		mml_log("%s create thread %s fail %pe", __func__, name, kt);
+diff --git a/vendor/device_modules/drivers/misc/mediatek/blocktag/blocktag-ufs.c b/vendor/device_modules/drivers/misc/mediatek/blocktag/blocktag-ufs.c
+index b1de1c04204d1a152f05c294b1edde79a7f725f3..ad3a775b5416fd4dc084fd3cd15b80f37ef9483d 100644
+--- a/vendor/device_modules/drivers/misc/mediatek/blocktag/blocktag-ufs.c
++++ b/vendor/device_modules/drivers/misc/mediatek/blocktag/blocktag-ufs.c
+@@ -563,7 +563,7 @@ struct mtk_blocktag *mtk_btag_ufs_init(struct ufs_mtk_host *host,
+ 	btag->nr_tag = nr_tag;
+ 
+ 	snprintf(buf, BTAG_NAME_LEN, "ufs_mtk_btag_%u", host->host_id);
+-	btag->wq = alloc_workqueue(buf, WQ_FREEZABLE | WQ_UNBOUND, 1);
++	btag->wq = alloc_workqueue("%s", WQ_FREEZABLE | WQ_UNBOUND, 1, buf);
+ 	INIT_WORK(&btag->worker, btag_ufs_work);
+ 
+ 	mtk_btag_earaio_register(btag->name);
+diff --git a/vendor/device_modules/drivers/misc/mediatek/nfc/nxp-i2c/common.c b/vendor/device_modules/drivers/misc/mediatek/nfc/nxp-i2c/common.c
+index f9d144eeeded51bc5dd51e10665462d8e04eac7a..535b666cf19df873ed1e76c9761f06ba9c9403ca 100644
+--- a/vendor/device_modules/drivers/misc/mediatek/nfc/nxp-i2c/common.c
++++ b/vendor/device_modules/drivers/misc/mediatek/nfc/nxp-i2c/common.c
+@@ -211,7 +211,7 @@ int nfc_misc_register(struct nfc_dev *nfc_dev,
+ 		return ret;
+ 	}
+ 	nfc_dev->nfc_device = device_create(nfc_dev->nfc_class, NULL,
+-					    nfc_dev->devno, nfc_dev, devname);
++					    nfc_dev->devno, nfc_dev, "%s", devname);
+ 	if (IS_ERR(nfc_dev->nfc_device)) {
+ 		ret = PTR_ERR(nfc_dev->nfc_device);
+ 		pr_err("%s: failed to create the device ret %d\n", __func__, ret);
+diff --git a/vendor/device_modules/drivers/misc/mediatek/power_throttling/mtk_battery_oc_throttling.c b/vendor/device_modules/drivers/misc/mediatek/power_throttling/mtk_battery_oc_throttling.c
+index 67ba0309dcc89e72567d64e379d7425d648ea8d5..3fefea764d10d621c461e39d8e6f91dcbd032b48 100644
+--- a/vendor/device_modules/drivers/misc/mediatek/power_throttling/mtk_battery_oc_throttling.c
++++ b/vendor/device_modules/drivers/misc/mediatek/power_throttling/mtk_battery_oc_throttling.c
+@@ -700,7 +700,7 @@ static int battery_oc_parse_dt(struct platform_device *pdev, unsigned int num)
+ 			priv->default_rfg = MT6358_DEFAULT_RFG;
+ 			priv->unit_fg_cur = MT6358_UNIT_FGCURRENT;
+ 			break;
+-		case MT6359P_CHIP_ID:
++		case MT6359_CHIP_ID: /* MT6359P uses the same 0x59 ID. */
+ 			priv->default_rfg = MT6359P_DEFAULT_RFG;
+ 			priv->unit_fg_cur = MT6359P_UNIT_FGCURRENT;
+ 			break;
+diff --git a/vendor/device_modules/drivers/pinctrl/mediatek/pinctrl-mtk-common-v2.c b/vendor/device_modules/drivers/pinctrl/mediatek/pinctrl-mtk-common-v2.c
+index d64aff8fd16ed999bda9f27c2f106053d6c015af..3ba035877eee229e19ed54931d24b08956d82bce 100644
+--- a/vendor/device_modules/drivers/pinctrl/mediatek/pinctrl-mtk-common-v2.c
++++ b/vendor/device_modules/drivers/pinctrl/mediatek/pinctrl-mtk-common-v2.c
+@@ -673,7 +673,7 @@ static int mtk_pinconf_bias_set_pu_pd(struct mtk_pinctrl *hw,
+ 	int err, pu, pd;
+ 
+ 	if (arg >= MTK_PULL_SET_RSEL_000 &&
+-	    arg <= MTK_PULL_SET_RSEL_MAX)
++	    arg <= MTK_PULL_SET_RSEL_111)
+ 		arg = MTK_ENABLE;
+ 
+ 	if (arg == MTK_DISABLE) {
+diff --git a/vendor/device_modules/drivers/pinctrl/mediatek/pinctrl-mtk-common-v2_debug.c b/vendor/device_modules/drivers/pinctrl/mediatek/pinctrl-mtk-common-v2_debug.c
+index 0768ffb9e6209b0786ab71088798828980e205b8..397642dce3e3c3e78de89a2de0e31103fd2ad8a1 100644
+--- a/vendor/device_modules/drivers/pinctrl/mediatek/pinctrl-mtk-common-v2_debug.c
++++ b/vendor/device_modules/drivers/pinctrl/mediatek/pinctrl-mtk-common-v2_debug.c
+@@ -329,7 +329,7 @@ static ssize_t mtk_gpio_write(struct file *file, const char __user *ubuf,
+ 					val = 3;
+ 				pullen = r1r0_en[val];
+ 			} else if (pullen >= MTK_PULL_SET_RSEL_000 &&
+-				   pullen <= MTK_PULL_SET_RSEL_MAX) {
++				   pullen <= MTK_PULL_SET_RSEL_111) {
+ 				/* don't support to change rsel via pullen */
+ 				pullen = !!val;
+ 				if (pullup == 2)
+@@ -455,7 +455,7 @@ static ssize_t mtk_gpio_write(struct file *file, const char __user *ubuf,
+ 			hw->soc->bias_get_combo(hw, desc, &pullup, &pullen);
+ 			if ((pullen < MTK_PUPD_SET_R1R0_00)
+ 			 || (pullen >= MTK_PULL_SET_RSEL_000 &&
+-			     pullen <= MTK_PULL_SET_RSEL_MAX)){
++			     pullen <= MTK_PULL_SET_RSEL_111)){
+ 				hw->soc->bias_set_combo(hw, desc, !!vals[9],
+ 					!!vals[8]);
+ 			} else if (pullen >= MTK_PUPD_SET_R1R0_00 &&
+diff --git a/vendor/device_modules/drivers/pinctrl/mediatek/pinctrl-paris.c b/vendor/device_modules/drivers/pinctrl/mediatek/pinctrl-paris.c
+index c89b3c240a9869b4b542441b685e87fc0be2f02c..c8ef08d551871205df3673ca53e8933cbd503adc 100644
+--- a/vendor/device_modules/drivers/pinctrl/mediatek/pinctrl-paris.c
++++ b/vendor/device_modules/drivers/pinctrl/mediatek/pinctrl-paris.c
+@@ -610,7 +610,7 @@ ssize_t mtk_pctrl_show_one_pin(struct mtk_pinctrl *hw,
+ 	if (val < 0) {
+ 		pullen = -1;
+ 	} else if (!val && pullen >= MTK_PULL_SET_RSEL_000
+-		&& pullen <= MTK_PULL_SET_RSEL_MAX) {
++		&& pullen <= MTK_PULL_SET_RSEL_111) {
+ 		rsel = pullen - MTK_PULL_SET_RSEL_000;
+ 		if (pullup == 2) {
+ 			pullup = 0;
+diff --git a/vendor/device_modules/drivers/power/supply/charger_partition.c b/vendor/device_modules/drivers/power/supply/charger_partition.c
+index 0973392edec65432723d8cb831b6a09b5eea8cfd..790389184e0ab169524ac2244bc6b2259582c64b 100644
+--- a/vendor/device_modules/drivers/power/supply/charger_partition.c
++++ b/vendor/device_modules/drivers/power/supply/charger_partition.c
+@@ -15,7 +15,7 @@
+ #include <scsi/scsi_cmnd.h>
+ #include <scsi/scsi_host.h>
+ #include <linux/completion.h>
+-#include "../../../../../kernel/drivers/scsi/sd.h"  /* XAGA-PORT: 修相对路径（厂商树外的内核头） */
++#include "sd.h"  /* The matching GKI source supplies this private SCSI header. */
+ #include "charger_partition.h"
+ 
+ // extern struct completion ufs_xiaomi_comp;
+diff --git a/vendor/device_modules/drivers/regulator/Makefile b/vendor/device_modules/drivers/regulator/Makefile
+index 51084f09489228fc22bc3ee545d5576aba9fa1f2..a21dae765553d3d1cc32f5df598a5811f9ab2960 100644
+--- a/vendor/device_modules/drivers/regulator/Makefile
++++ b/vendor/device_modules/drivers/regulator/Makefile
+@@ -25,6 +25,7 @@ mt6315-regulator-vendor-y := mt6315-regulator.o
+ obj-$(CONFIG_REGULATOR_MT6363) += mt6363-regulator.o
+ obj-$(CONFIG_REGULATOR_MT6368) += mt6368-regulator.o
+ obj-$(CONFIG_REGULATOR_RT5133) += rt5133-regulator.o
++obj-$(CONFIG_DEVICE_MODULES_REGULATOR_RT6160) += rt6160-regulator.o
+ # Vendor DVFSRC regulator supplies the display MMCLK voltage requests.
+ obj-$(CONFIG_DEVICE_MODULES_REGULATOR_MTK_DVFSRC) += mtk-dvfsrc-regulator.o
+ 
+diff --git a/vendor/device_modules/drivers/regulator/wl28681c.c b/vendor/device_modules/drivers/regulator/wl28681c.c
+index 9e6434f1d4460f43c64ed93b9abb546c53740008..f278538097e247571e8c9a32ae02dd7c3e00565d 100644
+--- a/vendor/device_modules/drivers/regulator/wl28681c.c
++++ b/vendor/device_modules/drivers/regulator/wl28681c.c
+@@ -591,7 +591,7 @@ static int wl28681c_driver_register(int index, struct regmap *regmap)
+ 	}
+ 
+ 	wl28681c_dev.pdevice = device_create(pwl28681c_class, NULL,
+-			wl28681c_dev.dev_no, NULL, device_drv_name);
++			wl28681c_dev.dev_no, NULL, "%s", device_drv_name);
+ 	if (wl28681c_dev.pdevice == NULL) {
+ 		wl28681c_debug("[WL28681C] Allocate device_create for kobject failed\n");
+ 		return -ENOMEM;
+diff --git a/vendor/device_modules/drivers/regulator/wl28681c2.c b/vendor/device_modules/drivers/regulator/wl28681c2.c
+index 822ed65933e559d0d275c5c4556439f4a9a5c9ce..89f48f85863bb43bae3db5d1a07ebf2eb7c92fb1 100644
+--- a/vendor/device_modules/drivers/regulator/wl28681c2.c
++++ b/vendor/device_modules/drivers/regulator/wl28681c2.c
+@@ -592,7 +592,7 @@ static int wl28681c2_driver_register(int index, struct regmap *regmap)
+ 	}
+ 
+ 	wl28681c2_dev.pdevice = device_create(pwl28681c2_class, NULL,
+-			wl28681c2_dev.dev_no, NULL, device_drv_name);
++			wl28681c2_dev.dev_no, NULL, "%s", device_drv_name);
+ 	if (wl28681c2_dev.pdevice == NULL) {
+ 		wl28681c2_debug("[WL28681C2] Allocate device_create for kobject failed\n");
+ 		return -ENOMEM;
+diff --git a/vendor/device_modules/drivers/regulator/wl2868c.c b/vendor/device_modules/drivers/regulator/wl2868c.c
+index 95cb450f3fb29c89b3c54ed4db2880eaf98df4a5..e754628a0365074170da338e9f22d7f546c8ab9f 100755
+--- a/vendor/device_modules/drivers/regulator/wl2868c.c
++++ b/vendor/device_modules/drivers/regulator/wl2868c.c
+@@ -772,7 +772,7 @@ static int wl2868c_driver_register(int index, struct regmap *regmap)
+ 	}
+ 
+ 	wl2868c_dev.pdevice = device_create(pwl2868c_class, NULL,
+-			wl2868c_dev.dev_no, NULL, device_drv_name);
++			wl2868c_dev.dev_no, NULL, "%s", device_drv_name);
+ 	if (wl2868c_dev.pdevice == NULL) {
+ 		wl2868c_debug("[WL2868C] Allocate device_create for kobject failed\n");
+ 		return -ENOMEM;
+diff --git a/vendor/device_modules/drivers/soc/mediatek/mtk-scpsys-mt6895.c b/vendor/device_modules/drivers/soc/mediatek/mtk-scpsys-mt6895.c
+index 69ff8600e3afbecdac7c3d54d19d6bcdc495ab7f..35c8ab54cd795f9f3930340651fb95fcf32e5a1a 100644
+--- a/vendor/device_modules/drivers/soc/mediatek/mtk-scpsys-mt6895.c
++++ b/vendor/device_modules/drivers/soc/mediatek/mtk-scpsys-mt6895.c
+@@ -801,7 +801,7 @@ static int __init mt6895_scpsys_init(void)
+ 			(const struct of_device_id *)mt6895_scpsys_drv.driver.of_match_table;
+ 		pr_info("[XAGA-DBG] drv name=%s of_match=%px first_compat=%s\n",
+ 			mt6895_scpsys_drv.driver.name, t,
+-			t && t->compatible ? t->compatible : "(null)");
++			t ? t->compatible : "(null)");
+ 	}
+ 	np = of_find_compatible_node(NULL, NULL, "mediatek,mt6895-scpsys");
+ 	pr_info("[XAGA-DBG] scpsys node=%pOF available=%d\n",
+diff --git a/vendor/device_modules/drivers/spmi/spmi-mtk-pmif-core.c b/vendor/device_modules/drivers/spmi/spmi-mtk-pmif-core.c
+index 13f43bee1dab28f169baf10892f9f988d4e32dec..31569b91190130ab2cb9fd53b8854b3e72cbbe0e 100644
+--- a/vendor/device_modules/drivers/spmi/spmi-mtk-pmif-core.c
++++ b/vendor/device_modules/drivers/spmi/spmi-mtk-pmif-core.c
+@@ -15,6 +15,7 @@
+ #include <linux/sched/clock.h>
+ #include <linux/sched/mm.h>
+ #include <linux/spmi.h>
++#include <linux/slab.h>
+ #include <linux/irq.h>
+ #include <linux/timer.h>
+ #include <linux/jiffies.h>
+@@ -2568,6 +2569,42 @@ static void pmif_spmi_mrdump_register(struct platform_device *pdev, struct pmif
+ }
+ #endif
+ 
++#if !defined(CONFIG_FPGA_EARLY_PORTING)
++struct mtk_pmif_clocks {
++	struct clk_bulk_data *clks;
++	int num_clks;
++};
++
++static void mtk_pmif_disable_clocks(void *data)
++{
++	struct mtk_pmif_clocks *clocks = data;
++
++	clk_bulk_disable_unprepare(clocks->num_clks, clocks->clks);
++}
++
++static int mtk_pmif_enable_clocks(struct device *dev)
++{
++	struct mtk_pmif_clocks *clocks;
++	int ret;
++
++	clocks = devm_kzalloc(dev, sizeof(*clocks), GFP_KERNEL);
++	if (!clocks)
++		return -ENOMEM;
++
++	ret = devm_clk_bulk_get_all(dev, &clocks->clks);
++	if (ret <= 0)
++		return ret;
++	clocks->num_clks = ret;
++
++	ret = clk_bulk_prepare_enable(clocks->num_clks, clocks->clks);
++	if (ret)
++		return ret;
++
++	/* GKI exports these APIs; disable before devm releases the clocks. */
++	return devm_add_action_or_reset(dev, mtk_pmif_disable_clocks, clocks);
++}
++#endif
++
+ static int mtk_spmi_probe(struct platform_device *pdev)
+ {
+ 	struct pmif *arb;
+@@ -2717,13 +2754,11 @@ static int mtk_spmi_probe(struct platform_device *pdev)
+ 			goto err_put_ctrl;
+ 		}
+ 	} else if (arb->caps == 6) {
+-		struct clk_bulk_data *clks;
+-
+ 		/* XAGA-PORT: pmif-mt6895-clocks -- use the clocks actually in DT.
+ 		 * xaga has three vlp_* clocks, not six mandatory muxes.
+ 		 * This also propagates -EPROBE_DEFER and unwinds partial enables.
+ 		 */
+-		err = devm_clk_bulk_get_all_enable(&pdev->dev, &clks);
++		err = mtk_pmif_enable_clocks(&pdev->dev);
+ 		if (err) {
+ 			dev_err_probe(&pdev->dev, err, "Failed to enable PMIF clocks\n");
+ 			goto err_put_ctrl;
+diff --git a/vendor/device_modules/sound/soc/mediatek/audio_dsp/mtk-dsp-platform-driver.c b/vendor/device_modules/sound/soc/mediatek/audio_dsp/mtk-dsp-platform-driver.c
+index 7d374d6299e0ba7aa550096f5f6dc0320c6bf436..e19e632d3e1e0e1946636f057cec8013192d0e27 100644
+--- a/vendor/device_modules/sound/soc/mediatek/audio_dsp/mtk-dsp-platform-driver.c
++++ b/vendor/device_modules/sound/soc/mediatek/audio_dsp/mtk-dsp-platform-driver.c
+@@ -208,7 +208,7 @@ static int ktv_status_get(struct snd_kcontrol *kcontrol,
+ 			  struct snd_ctl_elem_value *ucontrol)
+ {
+ 	ucontrol->value.integer.value[0] = ktv_status;
+-	pr_debug("%s() ktv_status = %ld\n", __func__, ktv_status);
++	pr_debug("%s() ktv_status = %d\n", __func__, ktv_status);
+ 	return 0;
+ }
+ 
+@@ -1227,7 +1227,7 @@ static int mtk_dsp_pcm_copy(struct snd_soc_component *component,
+ 
+ 	if (bytes <= 0) {
+ 		pr_info(
+-			"error %s channel = %d pos = %lu count = %lu bytes = %d\n",
++			"error %s channel = %d pos = %lu count = %lu bytes = %lu\n",
+ 			__func__, channel, pos, bytes, bytes);
+ 		return -1;
+ 	}
+diff --git a/vendor/device_modules/sound/soc/mediatek/audio_dsp/mtk-soc-offload-common.c b/vendor/device_modules/sound/soc/mediatek/audio_dsp/mtk-soc-offload-common.c
+index 64e8c8273821b83e146428c21a744227e1262b4a..1f73b7dd1459df8836cde400b5b6c9d2751d8378 100644
+--- a/vendor/device_modules/sound/soc/mediatek/audio_dsp/mtk-soc-offload-common.c
++++ b/vendor/device_modules/sound/soc/mediatek/audio_dsp/mtk-soc-offload-common.c
+@@ -608,6 +608,7 @@ static void offloadservice_ipicmd_received(struct ipi_msg_t *ipi_msg)
+ 			afe_offload_codec_info.codec_samplerate = ipi_msg->param2;
+ 			pr_info("%s sample_rate[%u]\n", __func__, ipi_msg->param2);
+ 		}
++		break;
+ 	default:
+ 		break;
+ 	}
+diff --git a/vendor/device_modules/sound/soc/mediatek/ultrasound/ultra_scp/mtk-scp-ultra-common.h b/vendor/device_modules/sound/soc/mediatek/ultrasound/ultra_scp/mtk-scp-ultra-common.h
+index b56d6113e25d39d1747d8e90cf4a7c9a7b87efbc..8a60fe074c56822f9eb41a4bed0e5076c923249e 100644
+--- a/vendor/device_modules/sound/soc/mediatek/ultrasound/ultra_scp/mtk-scp-ultra-common.h
++++ b/vendor/device_modules/sound/soc/mediatek/ultrasound/ultra_scp/mtk-scp-ultra-common.h
+@@ -37,7 +37,7 @@
+ 
+ 
+ #define aud_wake_lock_init(dev, name) wakeup_source_register(dev, name)
+-#define aud_wake_lock_destroy(ws) wakeup_source_destroy(ws)
++#define aud_wake_lock_destroy(ws) wakeup_source_unregister(ws)
+ #define aud_wake_lock(ws) __pm_stay_awake(ws)
+ #define aud_wake_unlock(ws) __pm_relax(ws)
+ 

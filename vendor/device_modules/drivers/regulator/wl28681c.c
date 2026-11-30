@@ -591,7 +591,7 @@ static int wl28681c_driver_register(int index, struct regmap *regmap)
 	}
 
 	wl28681c_dev.pdevice = device_create(pwl28681c_class, NULL,
-			wl28681c_dev.dev_no, NULL, device_drv_name);
+			wl28681c_dev.dev_no, NULL, "%s", device_drv_name);
 	if (wl28681c_dev.pdevice == NULL) {
 		wl28681c_debug("[WL28681C] Allocate device_create for kobject failed\n");
 		return -ENOMEM;

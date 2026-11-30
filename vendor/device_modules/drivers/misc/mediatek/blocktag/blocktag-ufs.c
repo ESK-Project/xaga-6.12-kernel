@@ -563,7 +563,7 @@ struct mtk_blocktag *mtk_btag_ufs_init(struct ufs_mtk_host *host,
 	btag->nr_tag = nr_tag;
 
 	snprintf(buf, BTAG_NAME_LEN, "ufs_mtk_btag_%u", host->host_id);
-	btag->wq = alloc_workqueue(buf, WQ_FREEZABLE | WQ_UNBOUND, 1);
+	btag->wq = alloc_workqueue("%s", WQ_FREEZABLE | WQ_UNBOUND, 1, buf);
 	INIT_WORK(&btag->worker, btag_ufs_work);
 
 	mtk_btag_earaio_register(btag->name);

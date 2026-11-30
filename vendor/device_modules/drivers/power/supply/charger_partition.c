@@ -15,7 +15,7 @@
 #include <scsi/scsi_cmnd.h>
 #include <scsi/scsi_host.h>
 #include <linux/completion.h>
-#include "../../../../../kernel/drivers/scsi/sd.h"  /* XAGA-PORT: 修相对路径（厂商树外的内核头） */
+#include "sd.h"  /* The matching GKI source supplies this private SCSI header. */
 #include "charger_partition.h"
 
 // extern struct completion ufs_xiaomi_comp;

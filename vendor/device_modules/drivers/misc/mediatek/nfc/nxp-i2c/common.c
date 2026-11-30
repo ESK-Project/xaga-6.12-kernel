@@ -211,7 +211,7 @@ int nfc_misc_register(struct nfc_dev *nfc_dev,
 		return ret;
 	}
 	nfc_dev->nfc_device = device_create(nfc_dev->nfc_class, NULL,
-					    nfc_dev->devno, nfc_dev, devname);
+					    nfc_dev->devno, nfc_dev, "%s", devname);
 	if (IS_ERR(nfc_dev->nfc_device)) {
 		ret = PTR_ERR(nfc_dev->nfc_device);
 		pr_err("%s: failed to create the device ret %d\n", __func__, ret);
